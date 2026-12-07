@@ -339,15 +339,18 @@
     position: sticky;
     top: var(--topbar-h);
     z-index: 25;
-    padding: 7px 10px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    border-radius: 8px;
     background: #13233a;
-    border-bottom: 1px solid rgba(88, 166, 255, 0.45);
+    border: 1px solid rgba(88, 166, 255, 0.5);
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
     font-size: 12px;
     color: var(--text);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   }
   .range-banner strong { color: var(--accent); font-family: var(--mono); }
   .range-banner-actions { display: flex; gap: 6px; flex-shrink: 0; }
@@ -462,9 +465,14 @@
   .inline-comment-wrap {
     position: sticky;
     left: 0;
-    width: min(100%, calc(100vw - 24px));
+    width: min(100%, 1036px, calc(100vw - 24px));
     padding: 8px 10px;
     white-space: normal;
+  }
+  @media (min-width: 960px) {
+    body.desktop-docked .inline-comment-wrap {
+      width: min(100%, calc(100vw - var(--drawer-w) - 52px));
+    }
   }
   .sig { display: inline-block; width: 1.2em; user-select: none; color: var(--muted); }
   tr.added .sig { color: var(--low); }
@@ -551,7 +559,8 @@ let fileNoteEditorOpen = false;
 let anchorRowIdx = null;
 let rangePendingRowIdx = null;
 let editorTarget = null;
-let suppressNextClick = false;
+let suppressRowIdx = null;
+let suppressUntil = 0;
 const bodyCache = new Map();
 
 function resetFileInteraction() {
@@ -1177,6 +1186,8 @@ async function renderMain() {
       ` : ""}
     </div>
 
+    ${rangeBannerHTML}
+
     <div class="code-wrap">
       <div class="code-bar">
         <div class="code-bar-left">
@@ -1190,7 +1201,7 @@ async function renderMain() {
         </div>
       </div>
       ${fileNotePanel}
-      ${rangeBannerHTML || `<div class="hint-bar">Tap line to comment · Long-tap (mobile) or Shift+click (desktop) for multiline</div>`}
+      <div class="hint-bar">Tap line to comment · Long-tap (mobile) or Shift+click (desktop) for multiline</div>
       ${codeHTML}
     </div>
   `;
@@ -1286,7 +1297,8 @@ async function renderMain() {
         clearPress();
         pressTimer = setTimeout(() => {
           pressTimer = null;
-          suppressNextClick = true;
+          suppressRowIdx = rowIdx;
+          suppressUntil = Date.now() + 400;
           if (navigator.vibrate) navigator.vibrate(15);
           fileNoteEditorOpen = false;
           editorTarget = null;
@@ -1308,10 +1320,11 @@ async function renderMain() {
       td.addEventListener("contextmenu", e => e.preventDefault());
 
       td.addEventListener("click", e => {
-        if (suppressNextClick) {
-          suppressNextClick = false;
+        if (suppressRowIdx === rowIdx && Date.now() < suppressUntil) {
+          suppressRowIdx = null;
           return;
         }
+        suppressRowIdx = null;
         fileNoteEditorOpen = false;
 
         // Completing a mobile long-press range
