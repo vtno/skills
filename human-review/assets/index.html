@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Human Review</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --crit: #f85149;
+    --high: #f0883e;
+    --med: #d29922;
+    --low: #3fb950;
+    --ok-bg: rgba(63, 185, 80, 0.14);
+    --add-bg: rgba(63, 185, 80, 0.10);
+    --del-bg: rgba(248, 81, 73, 0.12);
+    --hunk-bg: rgba(88, 166, 255, 0.10);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --topbar-h: 50px;
+    --drawer-w: 300px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.45;
+    min-height: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: var(--topbar-h);
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .topbar-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: var(--sans);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    touch-action: manipulation;
+  }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button.primary {
+    background: rgba(63, 185, 80, 0.14);
+    border-color: rgba(63, 185, 80, 0.45);
+    color: var(--low);
+  }
+  button.primary.done {
+    background: var(--low);
+    color: #0d1117;
+    font-weight: 700;
+  }
+  .menu-btn {
+    padding: 6px 9px;
+    font-family: var(--mono);
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.58);
+    z-index: 40;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  aside.drawer {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(var(--drawer-w), 86vw);
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  aside.drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .drawer-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .drawer-head .sub { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+  .progress-wrap {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .progress-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .progress-bar { height: 4px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--low); width: 0%; transition: width 0.2s ease; }
+  .drawer-body {
+    overflow-y: auto;
+    flex: 1;
+    padding: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .file-item {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 9px 11px;
+    margin-bottom: 7px;
+    cursor: pointer;
+    background: var(--panel-2);
+  }
+  .file-item.active { border-color: var(--accent); background: rgba(88, 166, 255, 0.1); }
+  .file-item.reviewed { opacity: 0.7; }
+  .file-top {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .file-name {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    margin: 3px 0 5px;
+    word-break: break-all;
+  }
+  .checks-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .checks-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin: 0 0 6px 2px;
+  }
+  .check-pill {
+    display: block;
+    font-size: 11px;
+    padding: 4px 8px;
+    margin-bottom: 4px;
+    border-radius: 6px;
+    color: var(--low);
+    background: var(--ok-bg);
+    border: 1px solid rgba(63, 185, 80, 0.3);
+  }
+  .check-pill.fail {
+    color: var(--crit);
+    background: var(--del-bg);
+    border-color: rgba(248, 81, 73, 0.4);
+  }
+  .drawer-foot {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  main { max-width: 1060px; margin: 0 auto; padding: 10px 10px 44px; }
+  @media (min-width: 960px) {
+    body.desktop-docked main {
+      margin-left: var(--drawer-w);
+      max-width: calc(100% - var(--drawer-w));
+      padding: 16px 24px 48px;
+    }
+    body.desktop-docked aside.drawer { transform: translateX(0); top: var(--topbar-h); z-index: 20; }
+    body.desktop-docked .backdrop { display: none; }
+  }
+
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+  .risk-Critical { background: rgba(248, 81, 73, 0.18); color: var(--crit); border: 1px solid rgba(248, 81, 73, 0.4); }
+  .risk-High { background: rgba(240, 136, 62, 0.18); color: var(--high); border: 1px solid rgba(240, 136, 62, 0.4); }
+  .risk-Medium { background: rgba(210, 153, 34, 0.18); color: var(--med); border: 1px solid rgba(210, 153, 34, 0.4); }
+  .risk-Low { background: rgba(63, 185, 80, 0.18); color: var(--low); border: 1px solid rgba(63, 185, 80, 0.4); }
+  .impact-badge { background: rgba(88, 166, 255, 0.12); color: var(--accent); border: 1px solid rgba(88, 166, 255, 0.35); }
+  .meta-pill { font-size: 11px; font-family: var(--mono); color: var(--muted); }
+  .stat-add { color: var(--low); }
+  .stat-del { color: var(--crit); }
+
+  .summary-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .summary-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .why-text { margin: 0; font-size: 13px; color: var(--text); }
+  details.more-info { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 7px; }
+  details.more-info summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--accent);
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  details.more-info summary::-webkit-details-marker { display: none; }
+  details.more-info summary::before { content: "▸"; display: inline-block; transition: transform 0.15s; }
+  details.more-info[open] summary::before { transform: rotate(90deg); }
+  .detail-block { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .detail-block strong { color: var(--text); }
+  .focus-list { margin: 6px 0 0; padding-left: 18px; color: var(--text); }
+  .focus-list li { margin-bottom: 3px; }
+
+  .code-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+  .code-bar {
+    padding: 7px 12px;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .code-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.code { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+  table.code td.ln {
+    width: 38px;
+    min-width: 38px;
+    text-align: right;
+    padding: 0 7px 0 5px;
+    color: #6e7681;
+    user-select: none;
+    border-right: 1px solid #21262d;
+    vertical-align: top;
+    background: var(--panel);
+  }
+  table.code td.ln.sticky {
+    position: sticky;
+    left: 0;
+  }
+  table.code td.src { padding: 0 10px; white-space: pre; tab-size: 4; }
+  table.code tr.added td.src { background: var(--add-bg); }
+  table.code tr.deleted td.src { background: var(--del-bg); }
+  table.code tr.hunk td {
+    background: var(--hunk-bg);
+    color: var(--accent);
+    padding: 3px 10px;
+    font-size: 11.5px;
+  }
+  .sig { display: inline-block; width: 1.2em; user-select: none; color: var(--muted); }
+  tr.added .sig { color: var(--low); }
+  tr.deleted .sig { color: var(--crit); }
+  .kw { color: #ff7b72; }
+  .ty { color: #ffa657; }
+  .str { color: #a5d6ff; }
+  .cmt { color: #8b949e; font-style: italic; }
+  .num { color: #79c0ff; }
+
+  details.notes-card {
+    margin-top: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+  }
+  details.notes-card summary { cursor: pointer; font-size: 12.5px; color: var(--muted); user-select: none; }
+  textarea {
+    width: 100%;
+    min-height: 76px;
+    margin-top: 8px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: var(--sans);
+    font-size: 14px;
+    resize: vertical;
+  }
+  .notice {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .notice.error { border-color: rgba(248, 81, 73, 0.5); color: var(--crit); }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-left">
+    <button id="menu-btn" class="menu-btn" aria-label="Toggle file list">&#9776; <span id="menu-count"></span></button>
+    <div class="topbar-title" id="topbar-title">Loading review…</div>
+  </div>
+  <div class="topbar-actions">
+    <button id="prev-btn" aria-label="Previous file" disabled>&larr;</button>
+    <button id="next-btn" aria-label="Next file" disabled>&rarr;</button>
+    <button id="toggle-rev" class="primary" aria-label="Toggle reviewed" disabled>&#10003;</button>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div>
+      <h2 id="drawer-title">Human Review</h2>
+      <div class="sub" id="drawer-sub"></div>
+    </div>
+    <button id="close-drawer" aria-label="Close sidebar">&times;</button>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-row">
+      <span>Ranked: Highest Risk + Impact</span>
+      <span id="progress-text">0 / 0</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+  <div class="drawer-body">
+    <div id="file-list"></div>
+    <div class="checks-section" id="checks-section" hidden>
+      <div class="checks-title">Checks</div>
+      <div id="checks-list"></div>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button id="copy-notes" style="width:100%;justify-content:center;">Copy All Review Notes</button>
+  </div>
+</aside>
+
+<main id="main"><div class="notice">Loading <code>review.json</code>…</div></main>
+
+<script>
+const drawer = document.getElementById("drawer");
+const backdrop = document.getElementById("backdrop");
+
+let DATA = null;
+let STORAGE_KEY = "human-review:default";
+let state = { reviewed: {}, notes: {} };
+let activeIdx = 0;
+const bodyCache = new Map();
+
+function isDesktop() { return window.innerWidth >= 960; }
+function closeDrawer() {
+  document.body.classList.remove("desktop-docked");
+  drawer.classList.remove("open");
+  backdrop.classList.remove("open");
+}
+function toggleDrawer() {
+  if (isDesktop()) {
+    document.body.classList.toggle("desktop-docked");
+  } else {
+    const opening = !drawer.classList.contains("open");
+    drawer.classList.toggle("open", opening);
+    backdrop.classList.toggle("open", opening);
+  }
+}
+
+document.getElementById("menu-btn").onclick = toggleDrawer;
+document.getElementById("close-drawer").onclick = closeDrawer;
+backdrop.onclick = closeDrawer;
+
+function loadState() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return { reviewed: parsed.reviewed || {}, notes: parsed.notes || {} };
+  } catch {
+    return { reviewed: {}, notes: {} };
+  }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const LANG_CONFIG = {
+  go: {
+    lineComment: "//",
+    kw: new Set(["package","import","func","type","struct","interface","const","var","return","if","else","for","range","switch","case","default","continue","break","defer","go","chan","select","map","fallthrough"]),
+    ty: new Set(["string","int","int64","uint","uintptr","byte","rune","bool","error","any","float64"])
+  },
+  js: {
+    lineComment: "//",
+    kw: new Set(["import","export","from","default","function","const","let","var","return","if","else","for","of","in","while","switch","case","break","continue","try","catch","finally","throw","new","async","await","class","extends","type","interface"]),
+    ty: new Set(["string","number","boolean","void","null","undefined","Promise","Array","Record","Map","Set"])
+  },
+  py: {
+    lineComment: "#",
+    kw: new Set(["import","from","as","def","class","return","if","elif","else","for","in","while","try","except","finally","raise","with","pass","break","continue","yield","lambda","async","await","and","or","not","is","None","True","False"]),
+    ty: new Set(["str","int","float","bool","list","dict","set","tuple","bytes","Any"])
+  },
+  rs: {
+    lineComment: "//",
+    kw: new Set(["use","mod","pub","fn","struct","enum","impl","trait","type","const","static","let","mut","ref","return","if","else","match","for","in","while","loop","break","continue","async","await","where","move","unsafe"]),
+    ty: new Set(["String","str","usize","isize","u8","u32","u64","i32","i64","bool","Option","Result","Vec","Box"])
+  },
+  ex: {
+    lineComment: "#",
+    kw: new Set(["defmodule","def","defp","defstruct","do","end","if","else","unless","case","cond","with","fn","when","alias","import","require","use","true","false","nil","and","or","not","in"]),
+    ty: new Set(["Map","List","String","Enum","Keyword","GenServer","Task","Agent","Supervisor"])
+  },
+  sh: {
+    lineComment: "#",
+    kw: new Set(["if","then","else","elif","fi","for","in","do","done","while","until","case","esac","function","local","export","return","exit","set","exec","shift"]),
+    ty: new Set([])
+  },
+  sql: {
+    lineComment: "--",
+    kw: new Set(["SELECT","FROM","WHERE","JOIN","LEFT","RIGHT","INNER","ON","INSERT","INTO","VALUES","UPDATE","SET","DELETE","CREATE","TABLE","INDEX","ALTER","DROP","AND","OR","NOT","NULL","AS","ORDER","BY","GROUP","LIMIT"]),
+    ty: new Set(["INT","INTEGER","BIGINT","TEXT","VARCHAR","BOOLEAN","TIMESTAMP","UUID","JSONB"])
+  },
+  plain: { lineComment: "", kw: new Set([]), ty: new Set([]) }
+};
+
+function detectLang(path) {
+  const ext = (path.split(".").pop() || "").toLowerCase();
+  if (ext === "go") return LANG_CONFIG.go;
+  if (["js","mjs","cjs","ts","tsx","jsx"].includes(ext)) return LANG_CONFIG.js;
+  if (ext === "py") return LANG_CONFIG.py;
+  if (ext === "rs") return LANG_CONFIG.rs;
+  if (["ex","exs"].includes(ext)) return LANG_CONFIG.ex;
+  if (["sh","bash","zsh","yml","yaml","toml"].includes(ext)) return LANG_CONFIG.sh;
+  if (ext === "sql") return LANG_CONFIG.sql;
+  return LANG_CONFIG.plain;
+}
+
+function highlightLine(line, lang) {
+  if (lang === LANG_CONFIG.plain) return esc(line);
+  let out = "";
+  let i = 0;
+  const lc = lang.lineComment;
+  while (i < line.length) {
+    if (lc && line.startsWith(lc, i)) {
+      out += '<span class="cmt">' + esc(line.slice(i)) + "</span>";
+      break;
+    }
+    if (line[i] === '"' || line[i] === "'" || line[i] === "`") {
+      const q = line[i];
+      let j = i + 1;
+      while (j < line.length) {
+        if (q !== "`" && line[j] === "\\") { j += 2; continue; }
+        if (line[j] === q) { j++; break; }
+        j++;
+      }
+      out += '<span class="str">' + esc(line.slice(i, j)) + "</span>";
+      i = j;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(line[i])) {
+      let j = i + 1;
+      while (j < line.length && /[A-Za-z0-9_]/.test(line[j])) j++;
+      const word = line.slice(i, j);
+      if (lang.kw.has(word)) out += '<span class="kw">' + esc(word) + "</span>";
+      else if (lang.ty.has(word)) out += '<span class="ty">' + esc(word) + "</span>";
+      else out += esc(word);
+      i = j;
+      continue;
+    }
+    if (/[0-9]/.test(line[i])) {
+      let j = i + 1;
+      while (j < line.length && /[0-9xa-fA-F_.]/.test(line[j])) j++;
+      out += '<span class="num">' + esc(line.slice(i, j)) + "</span>";
+      i = j;
+      continue;
+    }
+    out += esc(line[i]);
+    i++;
+  }
+  return out;
+}
+
+function parseUnifiedDiff(text) {
+  const rawLines = text.replace(/\r\n/g, "\n").split("\n");
+  if (rawLines.length && rawLines[rawLines.length - 1] === "") rawLines.pop();
+  const rows = [];
+  let oldLn = 0;
+  let newLn = 0;
+  let inHunk = false;
+  let added = 0;
+  let deleted = 0;
+
+  for (const line of rawLines) {
+    const hunkMatch = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
+    if (hunkMatch) {
+      oldLn = Number(hunkMatch[1]);
+      newLn = Number(hunkMatch[2]);
+      inHunk = true;
+      rows.push({ kind: "hunk", text: line });
+      continue;
+    }
+    if (!inHunk) continue;
+    if (line.startsWith("+")) {
+      added++;
+      rows.push({ kind: "added", oldLn: "", newLn: newLn++, sig: "+", text: line.slice(1) });
+    } else if (line.startsWith("-")) {
+      deleted++;
+      rows.push({ kind: "deleted", oldLn: oldLn++, newLn: "", sig: "-", text: line.slice(1) });
+    } else if (line.startsWith("\\")) {
+      rows.push({ kind: "hunk", text: line });
+    } else {
+      rows.push({ kind: "ctx", oldLn: oldLn++, newLn: newLn++, sig: " ", text: line.startsWith(" ") ? line.slice(1) : line });
+    }
+  }
+  return { mode: "diff", rows, added, deleted };
+}
+
+function parseWholeFile(text, status) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  if (lines.length && lines[lines.length - 1] === "") lines.pop();
+  const isAdded = status === "added";
+  const rows = lines.map((line, idx) => ({
+    kind: isAdded ? "added" : "ctx",
+    newLn: idx + 1,
+    sig: isAdded ? "+" : " ",
+    text: line
+  }));
+  return { mode: "file", rows, added: isAdded ? lines.length : 0, deleted: 0, total: lines.length };
+}
+
+async function loadFileBody(f) {
+  if (bodyCache.has(f.path)) return bodyCache.get(f.path);
+  let parsed;
+  if (f.diff_file) {
+    const res = await fetch(f.diff_file, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${f.diff_file}`);
+    parsed = parseUnifiedDiff(await res.text());
+  } else if (typeof f.diff === "string") {
+    parsed = parseUnifiedDiff(f.diff);
+  } else if (f.content_file) {
+    const res = await fetch(f.content_file, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${f.content_file}`);
+    parsed = parseWholeFile(await res.text(), f.status);
+  } else if (typeof f.content === "string") {
+    parsed = parseWholeFile(f.content, f.status);
+  } else {
+    parsed = { mode: "file", rows: [], added: 0, deleted: 0, total: 0 };
+  }
+  bodyCache.set(f.path, parsed);
+  return parsed;
+}
+
+function renderStatic() {
+  document.title = DATA.title ? `Review — ${DATA.title}` : "Human Review";
+  document.getElementById("drawer-title").textContent = DATA.title || "Human Review";
+  const subParts = [DATA.repo, DATA.branch].filter(Boolean);
+  document.getElementById("drawer-sub").textContent = subParts.join(" · ");
+
+  const checks = Array.isArray(DATA.checks) ? DATA.checks : [];
+  const sec = document.getElementById("checks-section");
+  if (checks.length) {
+    sec.hidden = false;
+    document.getElementById("checks-list").innerHTML = checks
+      .map(c => {
+        const isFail = String(c.status || "").toLowerCase().includes("fail");
+        const icon = isFail ? "&#10007;" : "&#10003;";
+        return `<span class="check-pill ${isFail ? "fail" : ""}">${icon} ${esc(c.label)}: ${esc(c.status)}</span>`;
+      })
+      .join("");
+  } else {
+    sec.hidden = true;
+  }
+}
+
+function renderTopbar() {
+  const f = DATA.files[activeIdx];
+  const done = !!state.reviewed[f.path];
+  const baseName = f.path.split("/").pop();
+  document.getElementById("menu-count").textContent = `${f.rank}/${DATA.files.length}`;
+  document.getElementById("topbar-title").textContent = `#${f.rank} ${baseName}`;
+  document.getElementById("prev-btn").disabled = activeIdx === 0;
+  document.getElementById("next-btn").disabled = activeIdx === DATA.files.length - 1;
+
+  const revBtn = document.getElementById("toggle-rev");
+  revBtn.disabled = false;
+  revBtn.className = "primary" + (done ? " done" : "");
+  revBtn.innerHTML = done ? "&#10003; Done" : "&#10003;";
+}
+
+function renderSidebar() {
+  const reviewedCount = DATA.files.filter(f => state.reviewed[f.path]).length;
+  document.getElementById("progress-text").textContent = `${reviewedCount} / ${DATA.files.length}`;
+  document.getElementById("progress-fill").style.width =
+    `${Math.round((reviewedCount / Math.max(DATA.files.length, 1)) * 100)}%`;
+
+  const list = document.getElementById("file-list");
+  list.innerHTML = DATA.files
+    .map((f, idx) => {
+      const done = !!state.reviewed[f.path];
+      const hasNote = !!(state.notes[f.path] && state.notes[f.path].trim());
+      const cached = bodyCache.get(f.path);
+      const rightTag = done
+        ? "&#10003; done"
+        : hasNote
+          ? "&#9998; note"
+          : cached
+            ? (cached.mode === "diff" ? `+${cached.added} -${cached.deleted}` : `${cached.total}L`)
+            : (f.status || "");
+      return `
+        <div class="file-item ${idx === activeIdx ? "active" : ""} ${done ? "reviewed" : ""}" data-idx="${idx}">
+          <div class="file-top">
+            <span>#${esc(f.rank)}${f.score ? " &middot; " + esc(f.score) : ""}</span>
+            <span>${rightTag}</span>
+          </div>
+          <div class="file-name">${esc(f.path)}</div>
+          <div class="badges">
+            <span class="badge risk-${esc(f.risk)}">Risk: ${esc(f.risk)}</span>
+            <span class="badge impact-badge">Impact: ${esc(f.impact)}</span>
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  list.querySelectorAll(".file-item").forEach(el => {
+    el.addEventListener("click", () => {
+      activeIdx = Number(el.dataset.idx);
+      if (!isDesktop()) closeDrawer();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    });
+  });
+}
+
+async function renderMain() {
+  const f = DATA.files[activeIdx];
+  const noteVal = state.notes[f.path] || "";
+  const focus = Array.isArray(f.focus) ? f.focus : [];
+  const hasDetails = Boolean(f.risk_rationale || focus.length);
+
+  let codeHTML = `<div class="notice" style="border:none;">Loading diff…</div>`;
+  let statHTML = esc(f.status || "");
+
+  try {
+    const parsed = await loadFileBody(f);
+    if (DATA.files[activeIdx] !== f) return;
+    const lang = detectLang(f.path);
+    if (parsed.mode === "diff") {
+      statHTML = `<span class="stat-add">+${parsed.added}</span> <span class="stat-del">-${parsed.deleted}</span>`;
+      if (!parsed.rows.length) {
+        codeHTML = `<div class="notice" style="border:none;">Empty diff (no textual changes).</div>`;
+      } else {
+        const rows = parsed.rows.map(r => {
+          if (r.kind === "hunk") {
+            return `<tr class="hunk"><td colspan="3">${esc(r.text)}</td></tr>`;
+          }
+          return `<tr class="${r.kind}"><td class="ln">${r.oldLn}</td><td class="ln sticky">${r.newLn}</td><td class="src"><span class="sig">${r.sig}</span>${highlightLine(r.text, lang)}</td></tr>`;
+        }).join("");
+        codeHTML = `<div class="code-scroll"><table class="code"><tbody>${rows}</tbody></table></div>`;
+      }
+    } else {
+      statHTML = f.status === "added" ? `<span class="stat-add">+${parsed.total} lines</span>` : `${parsed.total} lines`;
+      const rows = parsed.rows.map(r =>
+        `<tr class="${r.kind}"><td class="ln sticky">${r.newLn}</td><td class="src"><span class="sig">${r.sig}</span>${highlightLine(r.text, lang)}</td></tr>`
+      ).join("");
+      codeHTML = `<div class="code-scroll"><table class="code"><tbody>${rows}</tbody></table></div>`;
+    }
+    renderSidebar();
+  } catch (err) {
+    codeHTML = `<div class="notice error" style="border:none;">Failed to load file: ${esc(err.message)}</div>`;
+  }
+
+  document.getElementById("main").innerHTML = `
+    <div class="summary-card">
+      <div class="summary-top">
+        <div class="badges">
+          <span class="badge risk-${esc(f.risk)}">Risk: ${esc(f.risk)}</span>
+          <span class="badge impact-badge">Impact: ${esc(f.impact)}</span>
+          ${f.score ? `<span class="meta-pill">${esc(f.score)}</span>` : ""}
+        </div>
+        <span class="meta-pill">${esc(f.path)} ${statHTML ? "&middot; " + statHTML : ""}</span>
+      </div>
+      <p class="why-text"><strong>Why required:</strong> ${esc(f.why || "")}</p>
+      ${hasDetails ? `
+        <details class="more-info">
+          <summary>Risk rationale &amp; review checklist${focus.length ? ` (${focus.length})` : ""}</summary>
+          <div class="detail-block">
+            ${f.risk_rationale ? `<div><strong>Risk rationale:</strong> ${esc(f.risk_rationale)}</div>` : ""}
+            ${focus.length ? `<ul class="focus-list">${focus.map(item => `<li>${esc(item)}</li>`).join("")}</ul>` : ""}
+          </div>
+        </details>
+      ` : ""}
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span>${esc(f.path)}</span>
+        <span>${statHTML}</span>
+      </div>
+      ${codeHTML}
+    </div>
+
+    <details class="notes-card" ${noteVal.trim() ? "open" : ""}>
+      <summary>Review notes for ${esc(f.path)} ${noteVal.trim() ? "(has note)" : ""}</summary>
+      <textarea id="file-note" placeholder="Add questions, requested changes, or approval notes…">${esc(noteVal)}</textarea>
+    </details>
+  `;
+
+  document.getElementById("file-note").addEventListener("input", e => {
+    state.notes[f.path] = e.target.value;
+    saveState();
+    renderSidebar();
+  });
+}
+
+function renderAll() {
+  renderTopbar();
+  renderSidebar();
+  renderMain();
+}
+
+document.getElementById("prev-btn").onclick = () => {
+  if (DATA && activeIdx > 0) { activeIdx--; renderAll(); window.scrollTo(0, 0); }
+};
+document.getElementById("next-btn").onclick = () => {
+  if (DATA && activeIdx < DATA.files.length - 1) { activeIdx++; renderAll(); window.scrollTo(0, 0); }
+};
+document.getElementById("toggle-rev").onclick = () => {
+  if (!DATA) return;
+  const p = DATA.files[activeIdx].path;
+  state.reviewed[p] = !state.reviewed[p];
+  saveState();
+  renderTopbar();
+  renderSidebar();
+};
+
+document.getElementById("copy-notes").onclick = async () => {
+  if (!DATA) return;
+  const parts = DATA.files.map(f => {
+    const status = state.reviewed[f.path] ? "[reviewed]" : "[pending]";
+    const note = (state.notes[f.path] || "").trim();
+    return note ? `### #${f.rank} ${f.path} ${status}\n${note}` : `### #${f.rank} ${f.path} ${status}\n(no comments)`;
+  });
+  const text = parts.join("\n\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    const btn = document.getElementById("copy-notes");
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = "Copy All Review Notes"; }, 1200);
+  } catch {
+    prompt("Copy review notes:", text);
+  }
+};
+
+document.addEventListener("keydown", e => {
+  if (!DATA || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+  if (e.key === "j" || e.key === "ArrowRight") {
+    if (activeIdx < DATA.files.length - 1) { activeIdx++; renderAll(); window.scrollTo(0, 0); }
+  } else if (e.key === "k" || e.key === "ArrowLeft") {
+    if (activeIdx > 0) { activeIdx--; renderAll(); window.scrollTo(0, 0); }
+  } else if (e.key === "r") {
+    const p = DATA.files[activeIdx].path;
+    state.reviewed[p] = !state.reviewed[p];
+    saveState();
+    renderTopbar();
+    renderSidebar();
+  } else if (e.key === "Escape") {
+    closeDrawer();
+  }
+});
+
+async function boot() {
+  try {
+    const res = await fetch("./review.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} fetching review.json`);
+    DATA = await res.json();
+    if (!DATA || !Array.isArray(DATA.files) || !DATA.files.length) {
+      throw new Error("review.json must contain a non-empty files array");
+    }
+    STORAGE_KEY = `human-review:${DATA.repo || ""}:${DATA.branch || DATA.title || ""}`;
+    state = loadState();
+    renderStatic();
+    renderAll();
+  } catch (err) {
+    document.getElementById("topbar-title").textContent = "Review load error";
+    document.getElementById("main").innerHTML =
+      `<div class="notice error"><strong>Could not load review:</strong> ${esc(err.message)}</div>`;
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

@@ -6,4 +6,4 @@ A loader reads `<name>/SKILL.md`. Optional detail lives in `<name>/references/` 
 
 Vendored skills are not edited locally. See [VENDORED.md](VENDORED.md). Re-sync them with `scripts/sync-vendor.sh`.
 
-Local skills are [implement](implement/SKILL.md) and [engineering-rules](engineering-rules/SKILL.md). The vendored skill list is [README.md](README.md).
+Local skills are [implement](implement/SKILL.md), [engineering-rules](engineering-rules/SKILL.md), and [human-review](human-review/SKILL.md). The vendored skill list is [README.md](README.md).
