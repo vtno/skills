@@ -21,7 +21,7 @@
     --add-bg: rgba(63, 185, 80, 0.10);
     --del-bg: rgba(248, 81, 73, 0.12);
     --hunk-bg: rgba(88, 166, 255, 0.10);
-    --cmt-bg: rgba(88, 166, 255, 0.08);
+    --sel-bg: rgba(88, 166, 255, 0.20);
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --topbar-h: 50px;
@@ -335,8 +335,23 @@
     font-size: 11px;
     color: var(--muted);
   }
+  .range-banner {
+    position: sticky;
+    top: var(--topbar-h);
+    z-index: 25;
+    padding: 7px 10px;
+    background: #13233a;
+    border-bottom: 1px solid rgba(88, 166, 255, 0.45);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .range-banner strong { color: var(--accent); font-family: var(--mono); }
+  .range-banner-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-  /* File-level general comment box (below file header bar) */
   .file-note-panel {
     border-bottom: 1px solid var(--border);
     background: var(--panel-2);
@@ -397,6 +412,8 @@
     padding: 0 7px 0 4px;
     color: #6e7681;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     border-right: 1px solid #21262d;
     vertical-align: top;
     background: var(--panel);
@@ -417,6 +434,15 @@
     color: var(--accent);
     font-weight: 700;
     background: rgba(88, 166, 255, 0.14);
+  }
+  table.code tr.in-selection td.ln {
+    color: #fff;
+    font-weight: 700;
+    background: rgba(88, 166, 255, 0.35);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  table.code tr.in-selection td.src {
+    background: var(--sel-bg) !important;
   }
   table.code td.src { padding: 0 10px; white-space: pre; tab-size: 4; }
   table.code tr.added td.src { background: var(--add-bg); }
@@ -506,6 +532,8 @@
 
 <script>
 const COMMENT_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>';
+const LONG_PRESS_MS = 350;
+const MOVE_CANCEL_PX = 10;
 
 const drawer = document.getElementById("drawer");
 const backdrop = document.getElementById("backdrop");
@@ -515,8 +543,23 @@ let STORAGE_KEY = "human-review:default";
 let state = { reviewed: {}, notes: {}, lineComments: {} };
 let activeIdx = 0;
 let fileNoteEditorOpen = false;
-let editingLineKey = null;
+
+// Selection & editor state for current file:
+// anchorRowIdx: last clicked line (for desktop Shift+click)
+// rangePendingRowIdx: armed by mobile long-press, waiting for tap on end line
+// editorTarget: { key, side, startLine, endLine, startRowIdx, endRowIdx, anchorKey, snippet }
+let anchorRowIdx = null;
+let rangePendingRowIdx = null;
+let editorTarget = null;
+let suppressNextClick = false;
 const bodyCache = new Map();
+
+function resetFileInteraction() {
+  fileNoteEditorOpen = false;
+  anchorRowIdx = null;
+  rangePendingRowIdx = null;
+  editorTarget = null;
+}
 
 function isDesktop() { return window.innerWidth >= 960; }
 function closeDrawer() {
@@ -538,13 +581,33 @@ document.getElementById("menu-btn").onclick = toggleDrawer;
 document.getElementById("close-drawer").onclick = closeDrawer;
 backdrop.onclick = closeDrawer;
 
+function normalizeComment(c) {
+  const startLine = c.startLine ?? c.line;
+  const endLine = c.endLine ?? c.line;
+  return {
+    side: c.side || "new",
+    startLine,
+    endLine,
+    anchorKey: c.anchorKey || `${c.side || "new"}:${endLine}`,
+    snippet: c.snippet || "",
+    text: c.text || ""
+  };
+}
+
 function loadState() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    const lineComments = {};
+    for (const [fp, map] of Object.entries(parsed.lineComments || {})) {
+      lineComments[fp] = {};
+      for (const [k, v] of Object.entries(map || {})) {
+        lineComments[fp][k] = normalizeComment(v);
+      }
+    }
     return {
       reviewed: parsed.reviewed || {},
       notes: parsed.notes || {},
-      lineComments: parsed.lineComments || {}
+      lineComments
     };
   } catch {
     return { reviewed: {}, notes: {}, lineComments: {} };
@@ -565,7 +628,7 @@ function setLineComment(filePath, key, entry) {
       delete state.lineComments[filePath];
     }
   } else {
-    state.lineComments[filePath][key] = entry;
+    state.lineComments[filePath][key] = normalizeComment(entry);
   }
   saveState();
 }
@@ -581,6 +644,15 @@ function countAllComments() {
 
 function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function rangeLabel(side, startLine, endLine) {
+  const prefix = side === "old" ? "Old L" : "L";
+  return startLine === endLine ? `${prefix}${startLine}` : `${prefix}${startLine}–L${endLine}`;
+}
+
+function makeCommentKey(side, startLine, endLine) {
+  return startLine === endLine ? `${side}:${startLine}` : `${side}:${startLine}-${endLine}`;
 }
 
 const LANG_CONFIG = {
@@ -695,24 +767,24 @@ function parseUnifiedDiff(text) {
       oldLn = Number(hunkMatch[1]);
       newLn = Number(hunkMatch[2]);
       inHunk = true;
-      rows.push({ kind: "hunk", text: line });
+      rows.push({ kind: "hunk", rowIdx: rows.length, text: line });
       continue;
     }
     if (!inHunk) continue;
     if (line.startsWith("+")) {
       added++;
       const ln = newLn++;
-      rows.push({ kind: "added", oldLn: "", newLn: ln, key: `new:${ln}`, side: "new", lineNum: ln, sig: "+", text: line.slice(1) });
+      rows.push({ kind: "added", rowIdx: rows.length, oldLn: "", newLn: ln, key: `new:${ln}`, side: "new", lineNum: ln, sig: "+", text: line.slice(1) });
     } else if (line.startsWith("-")) {
       deleted++;
       const ln = oldLn++;
-      rows.push({ kind: "deleted", oldLn: ln, newLn: "", key: `old:${ln}`, side: "old", lineNum: ln, sig: "-", text: line.slice(1) });
+      rows.push({ kind: "deleted", rowIdx: rows.length, oldLn: ln, newLn: "", key: `old:${ln}`, side: "old", lineNum: ln, sig: "-", text: line.slice(1) });
     } else if (line.startsWith("\\")) {
-      rows.push({ kind: "hunk", text: line });
+      rows.push({ kind: "hunk", rowIdx: rows.length, text: line });
     } else {
       const o = oldLn++;
       const n = newLn++;
-      rows.push({ kind: "ctx", oldLn: o, newLn: n, key: `new:${n}`, side: "new", lineNum: n, sig: " ", text: line.startsWith(" ") ? line.slice(1) : line });
+      rows.push({ kind: "ctx", rowIdx: rows.length, oldLn: o, newLn: n, key: `new:${n}`, side: "new", lineNum: n, sig: " ", text: line.startsWith(" ") ? line.slice(1) : line });
     }
   }
   return { mode: "diff", rows, added, deleted };
@@ -726,6 +798,7 @@ function parseWholeFile(text, status) {
     const ln = idx + 1;
     return {
       kind: isAdded ? "added" : "ctx",
+      rowIdx: idx,
       newLn: ln,
       key: `new:${ln}`,
       side: "new",
@@ -757,6 +830,65 @@ async function loadFileBody(f) {
   }
   bodyCache.set(f.path, parsed);
   return parsed;
+}
+
+function buildRangeTarget(parsed, idxA, idxB) {
+  const lo = Math.min(idxA, idxB);
+  const hi = Math.max(idxA, idxB);
+  const codeRows = [];
+  for (let i = lo; i <= hi; i++) {
+    const r = parsed.rows[i];
+    if (r && r.kind !== "hunk") codeRows.push(r);
+  }
+  if (!codeRows.length) return null;
+
+  const allOld = codeRows.every(r => r.side === "old");
+  let side = allOld ? "old" : "new";
+  const matchingSide = codeRows.filter(r => r.side === side);
+  const basis = matchingSide.length ? matchingSide : codeRows;
+  const first = basis[0];
+  const last = basis[basis.length - 1];
+  const endRow = codeRows[codeRows.length - 1];
+  const startLine = Math.min(first.lineNum, last.lineNum);
+  const endLine = Math.max(first.lineNum, last.lineNum);
+  const snippetRow = codeRows.find(r => r.text.trim()) || codeRows[0];
+
+  return {
+    key: makeCommentKey(side, startLine, endLine),
+    side,
+    startLine,
+    endLine,
+    startRowIdx: codeRows[0].rowIdx,
+    endRowIdx: endRow.rowIdx,
+    anchorKey: endRow.key,
+    snippet: snippetRow.text.trim().slice(0, 80)
+  };
+}
+
+function buildTargetFromSaved(parsed, key, saved) {
+  let startRowIdx = -1;
+  let endRowIdx = -1;
+  for (const r of parsed.rows) {
+    if (r.kind === "hunk") continue;
+    if (r.side === saved.side && r.lineNum >= saved.startLine && r.lineNum <= saved.endLine) {
+      if (startRowIdx === -1) startRowIdx = r.rowIdx;
+      endRowIdx = r.rowIdx;
+    }
+    if (r.key === saved.anchorKey && endRowIdx === -1) {
+      startRowIdx = r.rowIdx;
+      endRowIdx = r.rowIdx;
+    }
+  }
+  return {
+    key,
+    side: saved.side,
+    startLine: saved.startLine,
+    endLine: saved.endLine,
+    startRowIdx,
+    endRowIdx,
+    anchorKey: saved.anchorKey,
+    snippet: saved.snippet
+  };
 }
 
 function renderStatic() {
@@ -836,8 +968,7 @@ function renderSidebar() {
   list.querySelectorAll(".file-item").forEach(el => {
     el.addEventListener("click", () => {
       activeIdx = Number(el.dataset.idx);
-      fileNoteEditorOpen = false;
-      editingLineKey = null;
+      resetFileInteraction();
       if (!isDesktop()) closeDrawer();
       renderAll();
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -845,49 +976,45 @@ function renderSidebar() {
   });
 }
 
-function lineLabel(side, lineNum) {
-  return side === "old" ? `Old L${lineNum}` : `L${lineNum}`;
-}
-
-function renderInlineCommentRow(filePath, r, colSpan, existing) {
-  const isEditing = editingLineKey === r.key;
-  if (!isEditing && !existing) return "";
-  const label = lineLabel(r.side, r.lineNum);
-  if (isEditing) {
-    const val = existing ? existing.text : "";
-    return `
-      <tr class="line-comment-row" data-comment-key="${esc(r.key)}">
-        <td colspan="${colSpan}">
-          <div class="inline-comment-wrap">
-            <div class="comment-card">
-              <div class="comment-head">
-                <span>Comment on ${esc(label)}</span>
-                <span style="color:var(--muted);">${esc(r.text.trim().slice(0, 48))}</span>
-              </div>
-              <textarea id="inline-cmt-input" placeholder="Write line comment…">${esc(val)}</textarea>
-              <div class="comment-actions">
-                ${existing ? `<button type="button" class="sm danger" id="inline-cmt-del">Delete</button>` : ""}
-                <button type="button" class="sm" id="inline-cmt-cancel">Cancel</button>
-                <button type="button" class="sm primary" id="inline-cmt-save">Save</button>
-              </div>
-            </div>
-          </div>
-        </td>
-      </tr>`;
-  }
+function renderSavedCommentRow(key, saved, colSpan) {
+  const label = rangeLabel(saved.side, saved.startLine, saved.endLine);
   return `
-    <tr class="line-comment-row" data-comment-key="${esc(r.key)}">
+    <tr class="line-comment-row" data-comment-key="${esc(key)}">
       <td colspan="${colSpan}">
         <div class="inline-comment-wrap">
           <div class="comment-card">
             <div class="comment-head">
               <span>${esc(label)}</span>
               <div>
-                <button type="button" class="sm" data-edit-line="${esc(r.key)}">Edit</button>
-                <button type="button" class="sm danger" data-del-line="${esc(r.key)}">Delete</button>
+                <button type="button" class="sm" data-edit-key="${esc(key)}">Edit</button>
+                <button type="button" class="sm danger" data-del-key="${esc(key)}">Delete</button>
               </div>
             </div>
-            <div class="comment-body">${esc(existing.text)}</div>
+            <div class="comment-body">${esc(saved.text)}</div>
+          </div>
+        </div>
+      </td>
+    </tr>`;
+}
+
+function renderEditorRow(target, existing, colSpan) {
+  const label = rangeLabel(target.side, target.startLine, target.endLine);
+  const val = existing ? existing.text : "";
+  return `
+    <tr class="line-comment-row" data-comment-key="${esc(target.key)}">
+      <td colspan="${colSpan}">
+        <div class="inline-comment-wrap">
+          <div class="comment-card">
+            <div class="comment-head">
+              <span>Comment on ${esc(label)}</span>
+              <span style="color:var(--muted);">${esc((target.snippet || "").slice(0, 44))}</span>
+            </div>
+            <textarea id="inline-cmt-input" placeholder="Write comment for ${esc(label)}…">${esc(val)}</textarea>
+            <div class="comment-actions">
+              ${existing ? `<button type="button" class="sm danger" id="inline-cmt-del">Delete</button>` : ""}
+              <button type="button" class="sm" id="inline-cmt-cancel">Cancel</button>
+              <button type="button" class="sm primary" id="inline-cmt-save">Save</button>
+            </div>
           </div>
         </div>
       </td>
@@ -938,12 +1065,60 @@ async function renderMain() {
   let codeHTML = `<div class="notice" style="border:none;">Loading diff…</div>`;
   let statHTML = esc(f.status || "");
   let parsedRef = null;
+  let rangeBannerHTML = "";
 
   try {
     const parsed = await loadFileBody(f);
     if (DATA.files[activeIdx] !== f) return;
     parsedRef = parsed;
     const lang = detectLang(f.path);
+
+    // Group saved comments by anchorKey (end line of their range)
+    const commentsByAnchor = new Map();
+    const commentedKeys = new Set();
+    for (const [k, saved] of Object.entries(lineComments)) {
+      const list = commentsByAnchor.get(saved.anchorKey) || [];
+      list.push({ key: k, saved });
+      commentsByAnchor.set(saved.anchorKey, list);
+      for (let ln = saved.startLine; ln <= saved.endLine; ln++) {
+        commentedKeys.add(`${saved.side}:${ln}`);
+      }
+    }
+
+    if (rangePendingRowIdx !== null && parsed.rows[rangePendingRowIdx]) {
+      const startRow = parsed.rows[rangePendingRowIdx];
+      const lbl = rangeLabel(startRow.side, startRow.lineNum, startRow.lineNum);
+      rangeBannerHTML = `
+        <div class="range-banner">
+          <span>Selecting from <strong>${esc(lbl)}</strong> — tap end line</span>
+          <div class="range-banner-actions">
+            <button type="button" class="sm primary" id="range-single-btn">Only ${esc(lbl)}</button>
+            <button type="button" class="sm" id="range-cancel-btn">Cancel</button>
+          </div>
+        </div>`;
+    }
+
+    const isSelectedRow = (rowIdx) => {
+      if (rangePendingRowIdx !== null) return rowIdx === rangePendingRowIdx;
+      if (editorTarget && editorTarget.startRowIdx >= 0) {
+        return rowIdx >= editorTarget.startRowIdx && rowIdx <= editorTarget.endRowIdx;
+      }
+      return false;
+    };
+
+    const renderAfterRow = (r, colSpan) => {
+      let html = "";
+      const attached = commentsByAnchor.get(r.key) || [];
+      for (const item of attached) {
+        if (editorTarget && editorTarget.key === item.key) continue;
+        html += renderSavedCommentRow(item.key, item.saved, colSpan);
+      }
+      if (editorTarget && editorTarget.anchorKey === r.key) {
+        html += renderEditorRow(editorTarget, lineComments[editorTarget.key], colSpan);
+      }
+      return html;
+    };
+
     if (parsed.mode === "diff") {
       statHTML = `<span class="stat-add">+${parsed.added}</span> <span class="stat-del">-${parsed.deleted}</span>`;
       if (!parsed.rows.length) {
@@ -953,20 +1128,23 @@ async function renderMain() {
           if (r.kind === "hunk") {
             return `<tr class="hunk"><td colspan="3">${esc(r.text)}</td></tr>`;
           }
-          const existing = lineComments[r.key];
-          const cmtClass = existing ? " has-cmt" : "";
-          const codeRow = `<tr class="${r.kind}"><td class="ln clickable${r.side === "old" ? cmtClass : ""}" data-line-key="${esc(r.key)}" title="Comment on ${esc(lineLabel(r.side, r.lineNum))}">${r.oldLn}</td><td class="ln sticky clickable${r.side === "new" ? cmtClass : ""}" data-line-key="${esc(r.key)}" title="Comment on ${esc(lineLabel(r.side, r.lineNum))}">${r.newLn !== "" ? r.newLn : (existing ? "&#128172;" : "")}</td><td class="src"><span class="sig">${r.sig}</span>${highlightLine(r.text, lang)}</td></tr>`;
-          return codeRow + renderInlineCommentRow(f.path, r, 3, existing);
+          const hasCmt = commentedKeys.has(r.key);
+          const selClass = isSelectedRow(r.rowIdx) ? " in-selection" : "";
+          const cmtClass = hasCmt ? " has-cmt" : "";
+          const lbl = rangeLabel(r.side, r.lineNum, r.lineNum);
+          const codeRow = `<tr class="${r.kind}${selClass}"><td class="ln clickable${r.side === "old" ? cmtClass : ""}" data-row-idx="${r.rowIdx}" title="Tap or Shift+click ${esc(lbl)}">${r.oldLn}</td><td class="ln sticky clickable${r.side === "new" ? cmtClass : ""}" data-row-idx="${r.rowIdx}" title="Tap or Shift+click ${esc(lbl)}">${r.newLn !== "" ? r.newLn : (hasCmt ? "&#128172;" : "")}</td><td class="src"><span class="sig">${r.sig}</span>${highlightLine(r.text, lang)}</td></tr>`;
+          return codeRow + renderAfterRow(r, 3);
         }).join("");
         codeHTML = `<div class="code-scroll"><table class="code"><tbody>${rows}</tbody></table></div>`;
       }
     } else {
       statHTML = f.status === "added" ? `<span class="stat-add">+${parsed.total} lines</span>` : `${parsed.total} lines`;
       const rows = parsed.rows.map(r => {
-        const existing = lineComments[r.key];
-        const cmtClass = existing ? " has-cmt" : "";
-        const codeRow = `<tr class="${r.kind}"><td class="ln sticky clickable${cmtClass}" data-line-key="${esc(r.key)}" title="Comment on L${r.newLn}">${r.newLn}</td><td class="src"><span class="sig">${r.sig}</span>${highlightLine(r.text, lang)}</td></tr>`;
-        return codeRow + renderInlineCommentRow(f.path, r, 2, existing);
+        const hasCmt = commentedKeys.has(r.key);
+        const selClass = isSelectedRow(r.rowIdx) ? " in-selection" : "";
+        const cmtClass = hasCmt ? " has-cmt" : "";
+        const codeRow = `<tr class="${r.kind}${selClass}"><td class="ln sticky clickable${cmtClass}" data-row-idx="${r.rowIdx}" title="Tap or Shift+click L${r.newLn}">${r.newLn}</td><td class="src"><span class="sig">${r.sig}</span>${highlightLine(r.text, lang)}</td></tr>`;
+        return codeRow + renderAfterRow(r, 2);
       }).join("");
       codeHTML = `<div class="code-scroll"><table class="code"><tbody>${rows}</tbody></table></div>`;
     }
@@ -1012,22 +1190,43 @@ async function renderMain() {
         </div>
       </div>
       ${fileNotePanel}
-      <div class="hint-bar">Tap any line number to add a line comment · Tap the comment icon above for a file note</div>
+      ${rangeBannerHTML || `<div class="hint-bar">Tap line to comment · Long-tap (mobile) or Shift+click (desktop) for multiline</div>`}
       ${codeHTML}
     </div>
   `;
 
+  // Wire range banner controls
+  const rangeCancelBtn = document.getElementById("range-cancel-btn");
+  if (rangeCancelBtn) {
+    rangeCancelBtn.onclick = () => {
+      rangePendingRowIdx = null;
+      renderMain();
+    };
+  }
+  const rangeSingleBtn = document.getElementById("range-single-btn");
+  if (rangeSingleBtn && parsedRef && rangePendingRowIdx !== null) {
+    rangeSingleBtn.onclick = () => {
+      const idx = rangePendingRowIdx;
+      rangePendingRowIdx = null;
+      anchorRowIdx = idx;
+      editorTarget = buildRangeTarget(parsedRef, idx, idx);
+      renderMain();
+    };
+  }
+
   // Wire general file comment controls
   document.getElementById("file-comment-btn").onclick = () => {
     fileNoteEditorOpen = !fileNoteEditorOpen;
-    editingLineKey = null;
+    editorTarget = null;
+    rangePendingRowIdx = null;
     renderMain();
   };
   const fileEditBtn = document.getElementById("file-note-edit");
   if (fileEditBtn) {
     fileEditBtn.onclick = () => {
       fileNoteEditorOpen = true;
-      editingLineKey = null;
+      editorTarget = null;
+      rangePendingRowIdx = null;
       renderMain();
     };
   }
@@ -1065,64 +1264,141 @@ async function renderMain() {
     if (inp) inp.focus();
   }
 
-  // Wire line number click -> inline comment editor
-  document.querySelectorAll("td.ln.clickable").forEach(td => {
-    td.addEventListener("click", () => {
-      const key = td.dataset.lineKey;
-      editingLineKey = editingLineKey === key ? null : key;
-      fileNoteEditorOpen = false;
-      renderMain();
-    });
-  });
+  // Wire line numbers: tap / Shift+click / mobile long-press
+  if (parsedRef) {
+    document.querySelectorAll("td.ln.clickable").forEach(td => {
+      const rowIdx = Number(td.dataset.rowIdx);
+      let pressTimer = null;
+      let startX = 0;
+      let startY = 0;
 
-  // Wire inline comment edit/delete/save/cancel buttons
-  document.querySelectorAll("[data-edit-line]").forEach(btn => {
+      const clearPress = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+
+      td.addEventListener("touchstart", e => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        clearPress();
+        pressTimer = setTimeout(() => {
+          pressTimer = null;
+          suppressNextClick = true;
+          if (navigator.vibrate) navigator.vibrate(15);
+          fileNoteEditorOpen = false;
+          editorTarget = null;
+          rangePendingRowIdx = rowIdx;
+          anchorRowIdx = rowIdx;
+          renderMain();
+        }, LONG_PRESS_MS);
+      }, { passive: true });
+
+      td.addEventListener("touchmove", e => {
+        if (!pressTimer || e.touches.length !== 1) return;
+        const dx = Math.abs(e.touches[0].clientX - startX);
+        const dy = Math.abs(e.touches[0].clientY - startY);
+        if (dx > MOVE_CANCEL_PX || dy > MOVE_CANCEL_PX) clearPress();
+      }, { passive: true });
+
+      td.addEventListener("touchend", clearPress, { passive: true });
+      td.addEventListener("touchcancel", clearPress, { passive: true });
+      td.addEventListener("contextmenu", e => e.preventDefault());
+
+      td.addEventListener("click", e => {
+        if (suppressNextClick) {
+          suppressNextClick = false;
+          return;
+        }
+        fileNoteEditorOpen = false;
+
+        // Completing a mobile long-press range
+        if (rangePendingRowIdx !== null) {
+          const target = buildRangeTarget(parsedRef, rangePendingRowIdx, rowIdx);
+          rangePendingRowIdx = null;
+          anchorRowIdx = rowIdx;
+          editorTarget = target;
+          renderMain();
+          return;
+        }
+
+        // Desktop Shift+click range selection
+        if (e.shiftKey && anchorRowIdx !== null) {
+          if (window.getSelection) window.getSelection().removeAllRanges();
+          editorTarget = buildRangeTarget(parsedRef, anchorRowIdx, rowIdx);
+          renderMain();
+          return;
+        }
+
+        // Single-line tap / click
+        anchorRowIdx = rowIdx;
+        const target = buildRangeTarget(parsedRef, rowIdx, rowIdx);
+        if (editorTarget && target && editorTarget.key === target.key) {
+          editorTarget = null;
+        } else {
+          editorTarget = target;
+        }
+        renderMain();
+      });
+    });
+  }
+
+  // Wire saved inline comment edit/delete buttons
+  document.querySelectorAll("[data-edit-key]").forEach(btn => {
     btn.addEventListener("click", () => {
-      editingLineKey = btn.dataset.editLine;
+      const key = btn.dataset.editKey;
+      const saved = lineComments[key];
+      if (!saved || !parsedRef) return;
       fileNoteEditorOpen = false;
+      rangePendingRowIdx = null;
+      editorTarget = buildTargetFromSaved(parsedRef, key, saved);
       renderMain();
     });
   });
-  document.querySelectorAll("[data-del-line]").forEach(btn => {
+  document.querySelectorAll("[data-del-key]").forEach(btn => {
     btn.addEventListener("click", () => {
-      setLineComment(f.path, btn.dataset.delLine, null);
-      if (editingLineKey === btn.dataset.delLine) editingLineKey = null;
+      const key = btn.dataset.delKey;
+      setLineComment(f.path, key, null);
+      if (editorTarget && editorTarget.key === key) editorTarget = null;
       renderSidebar();
       renderMain();
     });
   });
 
-  if (editingLineKey && parsedRef) {
-    const rowObj = parsedRef.rows.find(r => r.key === editingLineKey);
+  if (editorTarget) {
     const inp = document.getElementById("inline-cmt-input");
     if (inp) inp.focus();
     const cancelBtn = document.getElementById("inline-cmt-cancel");
     if (cancelBtn) {
       cancelBtn.onclick = () => {
-        editingLineKey = null;
+        editorTarget = null;
         renderMain();
       };
     }
     const delBtn = document.getElementById("inline-cmt-del");
     if (delBtn) {
       delBtn.onclick = () => {
-        setLineComment(f.path, editingLineKey, null);
-        editingLineKey = null;
+        setLineComment(f.path, editorTarget.key, null);
+        editorTarget = null;
         renderSidebar();
         renderMain();
       };
     }
     const saveBtn = document.getElementById("inline-cmt-save");
-    if (saveBtn && rowObj && inp) {
+    if (saveBtn && inp) {
       saveBtn.onclick = () => {
         const text = inp.value.trim();
-        setLineComment(f.path, rowObj.key, text ? {
-          side: rowObj.side,
-          line: rowObj.lineNum,
-          snippet: rowObj.text.trim().slice(0, 80),
+        setLineComment(f.path, editorTarget.key, text ? {
+          side: editorTarget.side,
+          startLine: editorTarget.startLine,
+          endLine: editorTarget.endLine,
+          anchorKey: editorTarget.anchorKey,
+          snippet: editorTarget.snippet,
           text
         } : null);
-        editingLineKey = null;
+        editorTarget = null;
         renderSidebar();
         renderMain();
       };
@@ -1139,8 +1415,7 @@ function renderAll() {
 document.getElementById("prev-btn").onclick = () => {
   if (DATA && activeIdx > 0) {
     activeIdx--;
-    fileNoteEditorOpen = false;
-    editingLineKey = null;
+    resetFileInteraction();
     renderAll();
     window.scrollTo(0, 0);
   }
@@ -1148,8 +1423,7 @@ document.getElementById("prev-btn").onclick = () => {
 document.getElementById("next-btn").onclick = () => {
   if (DATA && activeIdx < DATA.files.length - 1) {
     activeIdx++;
-    fileNoteEditorOpen = false;
-    editingLineKey = null;
+    resetFileInteraction();
     renderAll();
     window.scrollTo(0, 0);
   }
@@ -1169,13 +1443,14 @@ document.getElementById("copy-notes").onclick = async () => {
     const status = state.reviewed[f.path] ? "[reviewed]" : "[pending]";
     const general = (state.notes[f.path] || "").trim();
     const lines = Object.values(getLineComments(f.path)).sort((a, b) => {
-      if (a.line !== b.line) return a.line - b.line;
+      if (a.startLine !== b.startLine) return a.startLine - b.startLine;
+      if (a.endLine !== b.endLine) return a.endLine - b.endLine;
       return a.side.localeCompare(b.side);
     });
     const out = [`### #${f.rank} ${f.path} ${status}`];
     if (general) out.push(`**File note:** ${general}`);
     for (const lc of lines) {
-      const lbl = lineLabel(lc.side, lc.line);
+      const lbl = rangeLabel(lc.side, lc.startLine, lc.endLine);
       const snip = lc.snippet ? ` (\`${lc.snippet.replace(/`/g, "'")}\`)` : "";
       out.push(`- **${lbl}**${snip}: ${lc.text}`);
     }
@@ -1198,16 +1473,14 @@ document.addEventListener("keydown", e => {
   if (e.key === "j" || e.key === "ArrowRight") {
     if (activeIdx < DATA.files.length - 1) {
       activeIdx++;
-      fileNoteEditorOpen = false;
-      editingLineKey = null;
+      resetFileInteraction();
       renderAll();
       window.scrollTo(0, 0);
     }
   } else if (e.key === "k" || e.key === "ArrowLeft") {
     if (activeIdx > 0) {
       activeIdx--;
-      fileNoteEditorOpen = false;
-      editingLineKey = null;
+      resetFileInteraction();
       renderAll();
       window.scrollTo(0, 0);
     }
@@ -1218,9 +1491,10 @@ document.addEventListener("keydown", e => {
     renderTopbar();
     renderSidebar();
   } else if (e.key === "Escape") {
-    if (editingLineKey || fileNoteEditorOpen) {
-      editingLineKey = null;
+    if (editorTarget || fileNoteEditorOpen || rangePendingRowIdx !== null) {
+      editorTarget = null;
       fileNoteEditorOpen = false;
+      rangePendingRowIdx = null;
       renderMain();
     } else {
       closeDrawer();
