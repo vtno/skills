@@ -60,12 +60,27 @@
     flex: 1;
   }
   .topbar-title {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+    height: 32px;
     font-family: var(--mono);
     font-size: 13px;
     font-weight: 600;
+    line-height: 1;
+  }
+  .topbar-title-text {
+    display: block;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.25;
+  }
+  .topbar button {
+    height: 32px;
+    line-height: 1;
   }
   .topbar-actions {
     display: flex;
@@ -125,8 +140,17 @@
     border-color: rgba(88, 166, 255, 0.35);
   }
   .menu-btn {
-    padding: 6px 9px;
+    padding: 0 9px;
     font-family: var(--mono);
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .menu-btn svg {
+    display: block;
+    flex-shrink: 0;
+  }
+  #menu-count:empty {
+    display: none;
   }
 
   .backdrop {
@@ -492,13 +516,88 @@
     color: var(--muted);
   }
   .notice.error { border-color: rgba(248, 81, 73, 0.5); color: var(--crit); }
+
+  /* Loading skeletons & spinner */
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .skel {
+    display: inline-block;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #1c222b 25%, #28313e 50%, #1c222b 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+  .spinner {
+    display: block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid rgba(88, 166, 255, 0.25);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+    flex-shrink: 0;
+  }
+  .loading-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 500;
+    font-family: var(--mono);
+    line-height: 1;
+  }
+  .loading-pill-text {
+    display: block;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+  }
+  .skel-code {
+    padding: 8px 0;
+  }
+  .skel-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 12px;
+  }
+  .skel-gutter {
+    width: 32px;
+    height: 11px;
+    flex-shrink: 0;
+    opacity: 0.65;
+  }
+  .skel-line {
+    height: 11px;
+    border-radius: 4px;
+  }
+  .skel-summary-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 8px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skel { animation: none; background: #212833; }
+    .spinner { animation: none; border-top-color: var(--accent); }
+  }
 </style>
 </head>
 <body>
 <div class="topbar">
   <div class="topbar-left">
-    <button id="menu-btn" class="menu-btn" aria-label="Toggle file list">&#9776; <span id="menu-count"></span></button>
-    <div class="topbar-title" id="topbar-title">Loading review…</div>
+    <button id="menu-btn" class="menu-btn" aria-label="Toggle file list"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2.75A.75.75 0 0 1 1.75 2h12.5a.75.75 0 0 1 0 1.5H1.75A.75.75 0 0 1 1 2.75Zm0 5A.75.75 0 0 1 1.75 7h12.5a.75.75 0 0 1 0 1.5H1.75A.75.75 0 0 1 1 7.75ZM1.75 12h12.5a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5Z"/></svg><span id="menu-count"></span></button>
+    <div class="topbar-title" id="topbar-title"><span class="loading-pill"><span class="spinner" aria-hidden="true"></span><span class="loading-pill-text">Loading review…</span></span></div>
   </div>
   <div class="topbar-actions">
     <button id="prev-btn" aria-label="Previous file" disabled>&larr;</button>
@@ -536,7 +635,42 @@
   </div>
 </aside>
 
-<main id="main"><div class="notice">Loading <code>review.json</code>…</div></main>
+<main id="main" aria-busy="true">
+  <div class="summary-card">
+    <div class="summary-top">
+      <div class="badges">
+        <span class="skel" style="width:82px;height:20px;"></span>
+        <span class="skel" style="width:78px;height:20px;"></span>
+        <span class="skel" style="width:46px;height:14px;"></span>
+      </div>
+      <span class="skel" style="width:54px;height:14px;"></span>
+    </div>
+    <div class="skel-summary-lines">
+      <span class="skel" style="width:92%;height:13px;"></span>
+      <span class="skel" style="width:68%;height:13px;"></span>
+    </div>
+  </div>
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="skel" style="width:160px;height:13px;"></span>
+      <span class="skel" style="width:54px;height:13px;"></span>
+    </div>
+    <div class="skel-code" aria-label="Loading diff">
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:26%;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:58%;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:44%;margin-left:16px;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:70%;margin-left:16px;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:52%;margin-left:32px;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:64%;margin-left:32px;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:34%;margin-left:16px;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:18%;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:62%;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:76%;margin-left:16px;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:48%;margin-left:16px;"></span></div>
+      <div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:30%;"></span></div>
+    </div>
+  </div>
+</main>
 
 <script>
 const COMMENT_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>';
@@ -922,12 +1056,17 @@ function renderStatic() {
   }
 }
 
-function renderTopbar() {
+function renderTopbar(loadingDiff = false) {
   const f = DATA.files[activeIdx];
   const done = !!state.reviewed[f.path];
   const baseName = f.path.split("/").pop();
   document.getElementById("menu-count").textContent = `${f.rank}/${DATA.files.length}`;
-  document.getElementById("topbar-title").textContent = `#${f.rank} ${baseName}`;
+  const titleEl = document.getElementById("topbar-title");
+  if (loadingDiff) {
+    titleEl.innerHTML = `<span class="loading-pill"><span class="spinner" aria-hidden="true"></span><span class="loading-pill-text">Loading ${esc(baseName)}…</span></span>`;
+  } else {
+    titleEl.innerHTML = `<span class="topbar-title-text">${esc(baseName)}</span>`;
+  }
   document.getElementById("prev-btn").disabled = activeIdx === 0;
   document.getElementById("next-btn").disabled = activeIdx === DATA.files.length - 1;
 
@@ -1062,23 +1201,95 @@ function renderFileNotePanel(filePath) {
     </div>`;
 }
 
-async function renderMain() {
-  const f = DATA.files[activeIdx];
+function renderCodeSkeleton() {
+  const pattern = [
+    [28, 0], [60, 0], [46, 16], [72, 16], [54, 32], [66, 32],
+    [36, 16], [18, 0], [58, 0], [74, 16], [48, 16], [32, 0]
+  ];
+  const rows = pattern.map(([w, indent]) =>
+    `<div class="skel-row"><span class="skel skel-gutter"></span><span class="skel skel-line" style="width:${w}%;margin-left:${indent}px;"></span></div>`
+  ).join("");
+  return `<div class="skel-code" role="status" aria-label="Loading diff">${rows}</div>`;
+}
+
+function buildMainHTML(f, opts) {
   const focus = Array.isArray(f.focus) ? f.focus : [];
   const hasDetails = Boolean(f.risk_rationale || focus.length);
   const riskClass = ["Critical","High","Medium","Low"].includes(f.risk) ? f.risk : "Low";
-  const lineComments = getLineComments(f.path);
   const hasGeneralNote = Boolean((state.notes[f.path] || "").trim());
   const totalFileCmts = countFileComments(f.path);
 
-  let codeHTML = `<div class="notice" style="border:none;">Loading diff…</div>`;
+  return `
+    <div class="summary-card">
+      <div class="summary-top">
+        <div class="badges">
+          <span class="badge risk-${riskClass}">Risk: ${esc(f.risk)}</span>
+          <span class="badge impact-badge">Impact: ${esc(f.impact)}</span>
+          ${f.score ? `<span class="meta-pill">${esc(f.score)}</span>` : ""}
+        </div>
+        <span class="meta-pill">${opts.summaryStatHTML ?? opts.statHTML}</span>
+      </div>
+      <p class="why-text"><strong>Why required:</strong> ${esc(f.why || "")}</p>
+      ${hasDetails ? `
+        <details class="more-info">
+          <summary>Risk rationale &amp; review checklist${focus.length ? ` (${focus.length})` : ""}</summary>
+          <div class="detail-block">
+            ${f.risk_rationale ? `<div><strong>Risk rationale:</strong> ${esc(f.risk_rationale)}</div>` : ""}
+            ${focus.length ? `<ul class="focus-list">${focus.map(item => `<li>${esc(item)}</li>`).join("")}</ul>` : ""}
+          </div>
+        </details>
+      ` : ""}
+    </div>
+
+    ${opts.rangeBannerHTML}
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <div class="code-bar-left">
+          <span class="code-bar-path" title="${esc(f.path)}">${esc(f.path)}</span>
+        </div>
+        <div class="code-bar-right">
+          <span>${opts.statHTML}</span>
+          <button type="button" id="file-comment-btn" class="icon-btn ${hasGeneralNote || fileNoteEditorOpen ? "has-comment" : ""}" title="Add or edit general file comment" aria-label="General file comment">
+            ${COMMENT_ICON_SVG}${totalFileCmts > 0 ? `<span>${totalFileCmts}</span>` : ""}
+          </button>
+        </div>
+      </div>
+      ${opts.fileNotePanel}
+      <div class="hint-bar">Tap line to comment · Long-tap (mobile) or Shift+click (desktop) for multiline</div>
+      ${opts.codeHTML}
+    </div>
+  `;
+}
+
+async function renderMain() {
+  const f = DATA.files[activeIdx];
+  const lineComments = getLineComments(f.path);
+  const fileNotePanel = renderFileNotePanel(f.path);
+  const mainEl = document.getElementById("main");
+
+  let codeHTML = "";
   let statHTML = esc(f.status || "");
   let parsedRef = null;
   let rangeBannerHTML = "";
 
+  // Paint summary + code skeleton immediately when fetching an uncached diff/file
+  if (!bodyCache.has(f.path) && (f.diff_file || f.content_file)) {
+    renderTopbar(true);
+    mainEl.setAttribute("aria-busy", "true");
+    mainEl.innerHTML = buildMainHTML(f, {
+      summaryStatHTML: esc(f.status || ""),
+      statHTML: esc(f.status || ""),
+      rangeBannerHTML: "",
+      fileNotePanel,
+      codeHTML: renderCodeSkeleton()
+    });
+  }
+
   try {
     const parsed = await loadFileBody(f);
     if (DATA.files[activeIdx] !== f) return;
+    renderTopbar(false);
     parsedRef = parsed;
     const lang = detectLang(f.path);
 
@@ -1159,52 +1370,17 @@ async function renderMain() {
     }
     renderSidebar();
   } catch (err) {
+    renderTopbar(false);
     codeHTML = `<div class="notice error" style="border:none;">Failed to load file: ${esc(err.message)}</div>`;
   }
 
-  const fileNotePanel = renderFileNotePanel(f.path);
-
-  document.getElementById("main").innerHTML = `
-    <div class="summary-card">
-      <div class="summary-top">
-        <div class="badges">
-          <span class="badge risk-${riskClass}">Risk: ${esc(f.risk)}</span>
-          <span class="badge impact-badge">Impact: ${esc(f.impact)}</span>
-          ${f.score ? `<span class="meta-pill">${esc(f.score)}</span>` : ""}
-        </div>
-        <span class="meta-pill">${statHTML}</span>
-      </div>
-      <p class="why-text"><strong>Why required:</strong> ${esc(f.why || "")}</p>
-      ${hasDetails ? `
-        <details class="more-info">
-          <summary>Risk rationale &amp; review checklist${focus.length ? ` (${focus.length})` : ""}</summary>
-          <div class="detail-block">
-            ${f.risk_rationale ? `<div><strong>Risk rationale:</strong> ${esc(f.risk_rationale)}</div>` : ""}
-            ${focus.length ? `<ul class="focus-list">${focus.map(item => `<li>${esc(item)}</li>`).join("")}</ul>` : ""}
-          </div>
-        </details>
-      ` : ""}
-    </div>
-
-    ${rangeBannerHTML}
-
-    <div class="code-wrap">
-      <div class="code-bar">
-        <div class="code-bar-left">
-          <span class="code-bar-path" title="${esc(f.path)}">${esc(f.path)}</span>
-        </div>
-        <div class="code-bar-right">
-          <span>${statHTML}</span>
-          <button type="button" id="file-comment-btn" class="icon-btn ${hasGeneralNote || fileNoteEditorOpen ? "has-comment" : ""}" title="Add or edit general file comment" aria-label="General file comment">
-            ${COMMENT_ICON_SVG}${totalFileCmts > 0 ? `<span>${totalFileCmts}</span>` : ""}
-          </button>
-        </div>
-      </div>
-      ${fileNotePanel}
-      <div class="hint-bar">Tap line to comment · Long-tap (mobile) or Shift+click (desktop) for multiline</div>
-      ${codeHTML}
-    </div>
-  `;
+  mainEl.removeAttribute("aria-busy");
+  mainEl.innerHTML = buildMainHTML(f, {
+    statHTML,
+    rangeBannerHTML,
+    fileNotePanel,
+    codeHTML
+  });
 
   // Wire range banner controls
   const rangeCancelBtn = document.getElementById("range-cancel-btn");
@@ -1528,8 +1704,10 @@ async function boot() {
     renderStatic();
     renderAll();
   } catch (err) {
-    document.getElementById("topbar-title").textContent = "Review load error";
-    document.getElementById("main").innerHTML =
+    document.getElementById("topbar-title").innerHTML = `<span class="topbar-title-text">Review load error</span>`;
+    const mainEl = document.getElementById("main");
+    mainEl.removeAttribute("aria-busy");
+    mainEl.innerHTML =
       `<div class="notice error"><strong>Could not load review:</strong> ${esc(err.message)}</div>`;
   }
 }
