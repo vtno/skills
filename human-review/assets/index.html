@@ -28,6 +28,7 @@
     --drawer-w: 300px;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body {
     margin: 0;
     padding: 0;
@@ -591,6 +592,357 @@
     .skel { animation: none; background: #212833; }
     .spinner { animation: none; border-top-color: var(--accent); }
   }
+
+  /* Overview page & interactive architecture graph */
+  .view-btn {
+    padding: 0 9px;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .view-btn svg { display: block; flex-shrink: 0; }
+  .view-btn.active {
+    color: var(--accent);
+    border-color: rgba(88, 166, 255, 0.5);
+    background: rgba(88, 166, 255, 0.12);
+  }
+  .overview-nav-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    background: var(--panel-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .overview-nav-item:hover { border-color: var(--accent); }
+  .overview-nav-item.active { border-color: var(--accent); background: rgba(88, 166, 255, 0.12); }
+  .overview-nav-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .overview-nav-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .ov-hero {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .ov-hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .ov-hero h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .ov-hero-meta {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .ov-summary {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .ov-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ov-checks .check-pill {
+    display: inline-block;
+    margin-bottom: 0;
+  }
+  .ov-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .ov-section-head {
+    padding: 9px 12px;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ov-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+  .ov-legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .ov-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .ov-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .arch-canvas {
+    position: relative;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    overflow-x: auto;
+  }
+  .arch-svg,
+  .arch-svg-hi {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .arch-svg { z-index: 1; }
+  .arch-svg-hi { z-index: 4; }
+  .arch-edge-path {
+    fill: none;
+    stroke: #48566a;
+    stroke-width: 1.6;
+    transition: stroke 0.15s, opacity 0.15s, stroke-width 0.15s;
+  }
+  .arch-edge-path.highlight {
+    stroke: var(--accent);
+    stroke-width: 2.2;
+  }
+  .arch-edge-path.dim {
+    opacity: 0.16;
+  }
+  .arch-edge-label-bg {
+    fill: #0d1117;
+    stroke: var(--border);
+    stroke-width: 1;
+    rx: 4;
+    transition: stroke 0.15s, opacity 0.15s;
+  }
+  .arch-edge-label-bg.highlight {
+    fill: #0d1117;
+    stroke: var(--accent);
+  }
+  .arch-edge-label-bg.dim {
+    opacity: 0.15;
+  }
+  .arch-edge-label {
+    fill: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    text-anchor: middle;
+    dominant-baseline: central;
+    transition: fill 0.15s, opacity 0.15s;
+  }
+  .arch-edge-label.highlight {
+    fill: var(--text);
+  }
+  .arch-edge-label.dim {
+    opacity: 0.2;
+  }
+  .arch-layer {
+    position: relative;
+    z-index: 2;
+    border: 1px dashed rgba(48, 54, 61, 0.85);
+    border-radius: 8px;
+    padding: 10px 10px 12px;
+    background: rgba(13, 17, 23, 0.38);
+  }
+  .arch-layer-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 0 0 8px 2px;
+    font-weight: 600;
+  }
+  .arch-nodes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 14px;
+  }
+  .arch-node {
+    position: relative;
+    z-index: 3;
+    min-width: 165px;
+    max-width: 240px;
+    flex: 1 1 180px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    text-align: left;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s, background 0.15s, opacity 0.15s, box-shadow 0.15s;
+  }
+  .arch-node:hover {
+    border-color: var(--accent);
+    background: #212a36;
+  }
+  .arch-node.pinned {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.35);
+    background: #212a36;
+  }
+  .arch-diff-link {
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    margin: -2px -4px;
+    min-height: 0;
+    height: auto;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .arch-diff-link:hover {
+    text-decoration: underline;
+    background: rgba(88, 166, 255, 0.12);
+    border-color: transparent;
+  }
+  .arch-diff-link.done {
+    color: var(--low);
+  }
+  .arch-node.external {
+    border-style: dashed;
+    border-left-style: solid;
+    border-left-color: #48566a;
+    background: rgba(22, 27, 34, 0.72);
+  }
+  .arch-node.risk-Critical { border-left-color: var(--crit); }
+  .arch-node.risk-High { border-left-color: var(--high); }
+  .arch-node.risk-Medium { border-left-color: var(--med); }
+  .arch-node.risk-Low { border-left-color: var(--low); }
+  .arch-node.dim { opacity: 0.4; }
+  .arch-node.highlight { border-color: var(--accent); }
+  .arch-node-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-bottom: 3px;
+    white-space: nowrap;
+  }
+  .arch-node-label {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .arch-node-role {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 3px;
+    line-height: 1.35;
+  }
+  .ov-flows {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+    padding: 12px;
+  }
+  .ov-flow-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+  }
+  .ov-flow-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent);
+    margin: 0 0 7px;
+  }
+  .ov-flow-steps {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .ov-flow-steps li {
+    margin-bottom: 4px;
+    line-height: 1.4;
+  }
+  .ov-file-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+  .ov-file-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 11px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .ov-file-card:hover {
+    border-color: var(--accent);
+    background: #212a36;
+  }
+  .ov-file-card.reviewed { opacity: 0.72; }
+  .ov-file-why {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 5px 0 0;
+    line-height: 1.4;
+  }
+  @media (max-width: 520px) {
+    .view-btn .view-btn-label { display: none; }
+    .arch-node { min-width: 0; max-width: none; flex: 1 1 100%; }
+  }
 </style>
 </head>
 <body>
@@ -600,6 +952,7 @@
     <div class="topbar-title" id="topbar-title"><span class="loading-pill"><span class="spinner" aria-hidden="true"></span><span class="loading-pill-text">Loading review…</span></span></div>
   </div>
   <div class="topbar-actions">
+    <button id="view-btn" class="view-btn" aria-label="Toggle overview and diff" title="Toggle Overview / Diff (o)" disabled><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 2A1.75 1.75 0 0 0 0 3.75v2.5C0 7.216.784 8 1.75 8h4.5A1.75 1.75 0 0 0 8 6.25v-2.5A1.75 1.75 0 0 0 6.25 2h-4.5Zm8 0A1.75 1.75 0 0 0 8 3.75v8.5c0 .966.784 1.75 1.75 1.75h4.5A1.75 1.75 0 0 0 16 12.25v-8.5A1.75 1.75 0 0 0 14.25 2h-4.5Zm-8 7.5A1.75 1.75 0 0 0 0 11.25v1C0 13.216.784 14 1.75 14h4.5A1.75 1.75 0 0 0 8 12.25v-1A1.75 1.75 0 0 0 6.25 9.5h-4.5ZM1.5 3.75a.25.25 0 0 1 .25-.25h4.5a.25.25 0 0 1 .25.25v2.5a.25.25 0 0 1-.25.25h-4.5a.25.25 0 0 1-.25-.25v-2.5Zm8 0a.25.25 0 0 1 .25-.25h4.5a.25.25 0 0 1 .25.25v8.5a.25.25 0 0 1-.25.25h-4.5a.25.25 0 0 1-.25-.25v-8.5Zm-8 7.5a.25.25 0 0 1 .25-.25h4.5a.25.25 0 0 1 .25.25v1a.25.25 0 0 1-.25.25h-4.5a.25.25 0 0 1-.25-.25v-1Z"/></svg><span class="view-btn-label">Overview</span></button>
     <button id="prev-btn" aria-label="Previous file" disabled>&larr;</button>
     <button id="next-btn" aria-label="Next file" disabled>&rarr;</button>
     <button id="toggle-rev" class="primary" aria-label="Toggle reviewed" disabled>&#10003;</button>
@@ -674,6 +1027,8 @@
 
 <script>
 const COMMENT_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>';
+const OVERVIEW_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 2A1.75 1.75 0 0 0 0 3.75v2.5C0 7.216.784 8 1.75 8h4.5A1.75 1.75 0 0 0 8 6.25v-2.5A1.75 1.75 0 0 0 6.25 2h-4.5Zm8 0A1.75 1.75 0 0 0 8 3.75v8.5c0 .966.784 1.75 1.75 1.75h4.5A1.75 1.75 0 0 0 16 12.25v-8.5A1.75 1.75 0 0 0 14.25 2h-4.5Zm-8 7.5A1.75 1.75 0 0 0 0 11.25v1C0 13.216.784 14 1.75 14h4.5A1.75 1.75 0 0 0 8 12.25v-1A1.75 1.75 0 0 0 6.25 9.5h-4.5ZM1.5 3.75a.25.25 0 0 1 .25-.25h4.5a.25.25 0 0 1 .25.25v2.5a.25.25 0 0 1-.25.25h-4.5a.25.25 0 0 1-.25-.25v-2.5Zm8 0a.25.25 0 0 1 .25-.25h4.5a.25.25 0 0 1 .25.25v8.5a.25.25 0 0 1-.25.25h-4.5a.25.25 0 0 1-.25-.25v-8.5Zm-8 7.5a.25.25 0 0 1 .25-.25h4.5a.25.25 0 0 1 .25.25v1a.25.25 0 0 1-.25.25h-4.5a.25.25 0 0 1-.25-.25v-1Z"/></svg>';
+const DIFF_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.72 3.22a.75.75 0 0 1 1.06 1.06L2.06 8l3.72 3.72a.75.75 0 1 1-1.06 1.06L.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25Zm6.56 0 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L13.94 8l-3.72-3.72a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018Z"/></svg>';
 const LONG_PRESS_MS = 350;
 const MOVE_CANCEL_PX = 10;
 
@@ -684,6 +1039,8 @@ let DATA = null;
 let STORAGE_KEY = "human-review:default";
 let state = { reviewed: {}, notes: {}, lineComments: {} };
 let activeIdx = 0;
+let activeView = "diff";
+let archResizeObserver = null;
 let fileNoteEditorOpen = false;
 
 // Selection & editor state for current file:
@@ -1056,21 +1413,67 @@ function renderStatic() {
   }
 }
 
+function openOverview() {
+  activeView = "overview";
+  resetFileInteraction();
+  if (!isDesktop()) closeDrawer();
+  renderAll();
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+function openFileDiff(idx) {
+  if (!DATA || idx < 0 || idx >= DATA.files.length) return;
+  activeIdx = idx;
+  activeView = "diff";
+  resetFileInteraction();
+  if (!isDesktop()) closeDrawer();
+  renderAll();
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
 function renderTopbar(loadingDiff = false) {
   const f = DATA.files[activeIdx];
+  const viewBtn = document.getElementById("view-btn");
+  const prevBtn = document.getElementById("prev-btn");
+  const nextBtn = document.getElementById("next-btn");
+  const revBtn = document.getElementById("toggle-rev");
+  const titleEl = document.getElementById("topbar-title");
+  const reviewedCount = DATA.files.filter(item => state.reviewed[item.path]).length;
+
+  viewBtn.disabled = false;
+
+  if (activeView === "overview") {
+    document.getElementById("menu-count").textContent = `${reviewedCount}/${DATA.files.length}`;
+    titleEl.innerHTML = `<span class="topbar-title-text">Overview</span>`;
+    viewBtn.className = "view-btn active";
+    viewBtn.innerHTML = `${DIFF_ICON_SVG}<span class="view-btn-label">Diff</span>`;
+    viewBtn.setAttribute("aria-label", "Switch to code diff");
+    viewBtn.title = `Switch to code diff (${f.path.split("/").pop()}) (o)`;
+    prevBtn.hidden = true;
+    nextBtn.hidden = true;
+    revBtn.hidden = true;
+    return;
+  }
+
+  prevBtn.hidden = false;
+  nextBtn.hidden = false;
+  revBtn.hidden = false;
+
   const done = !!state.reviewed[f.path];
   const baseName = f.path.split("/").pop();
   document.getElementById("menu-count").textContent = `${f.rank}/${DATA.files.length}`;
-  const titleEl = document.getElementById("topbar-title");
   if (loadingDiff) {
     titleEl.innerHTML = `<span class="loading-pill"><span class="spinner" aria-hidden="true"></span><span class="loading-pill-text">Loading ${esc(baseName)}…</span></span>`;
   } else {
     titleEl.innerHTML = `<span class="topbar-title-text">${esc(baseName)}</span>`;
   }
-  document.getElementById("prev-btn").disabled = activeIdx === 0;
-  document.getElementById("next-btn").disabled = activeIdx === DATA.files.length - 1;
+  viewBtn.className = "view-btn";
+  viewBtn.innerHTML = `${OVERVIEW_ICON_SVG}<span class="view-btn-label">Overview</span>`;
+  viewBtn.setAttribute("aria-label", "Switch to architecture overview");
+  viewBtn.title = "Switch to architecture overview (o)";
+  prevBtn.disabled = activeIdx === 0;
+  nextBtn.disabled = activeIdx === DATA.files.length - 1;
 
-  const revBtn = document.getElementById("toggle-rev");
   revBtn.disabled = false;
   revBtn.className = "primary" + (done ? " done" : "");
   revBtn.innerHTML = done ? "&#10003; Done" : "&#10003;";
@@ -1087,7 +1490,13 @@ function renderSidebar() {
     totalComments > 0 ? `Copy Review Notes (${totalComments})` : "Copy Review Notes";
 
   const list = document.getElementById("file-list");
-  list.innerHTML = DATA.files
+  const overviewCard = `
+    <div class="overview-nav-item ${activeView === "overview" ? "active" : ""}" id="sidebar-overview-btn" role="button" tabindex="0">
+      <div class="overview-nav-title">${OVERVIEW_ICON_SVG}<span>Overview</span></div>
+      <span class="overview-nav-sub">${DATA.overview && Array.isArray(DATA.overview.layers) ? "graph + map" : "file map"}</span>
+    </div>`;
+
+  list.innerHTML = overviewCard + DATA.files
     .map((f, idx) => {
       const done = !!state.reviewed[f.path];
       const cmtCount = countFileComments(f.path);
@@ -1099,7 +1508,7 @@ function renderSidebar() {
       else if (f.status) parts.push(esc(f.status));
       const riskClass = ["Critical","High","Medium","Low"].includes(f.risk) ? f.risk : "Low";
       return `
-        <div class="file-item ${idx === activeIdx ? "active" : ""} ${done ? "reviewed" : ""}" data-idx="${idx}">
+        <div class="file-item ${activeView === "diff" && idx === activeIdx ? "active" : ""} ${done ? "reviewed" : ""}" data-idx="${idx}">
           <div class="file-top">
             <span>#${esc(f.rank)}${f.score ? " &middot; " + esc(f.score) : ""}</span>
             <span>${parts.join(" &middot; ")}</span>
@@ -1113,13 +1522,20 @@ function renderSidebar() {
     })
     .join("");
 
+  const ovBtn = document.getElementById("sidebar-overview-btn");
+  if (ovBtn) {
+    ovBtn.addEventListener("click", openOverview);
+    ovBtn.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openOverview();
+      }
+    });
+  }
+
   list.querySelectorAll(".file-item").forEach(el => {
     el.addEventListener("click", () => {
-      activeIdx = Number(el.dataset.idx);
-      resetFileInteraction();
-      if (!isDesktop()) closeDrawer();
-      renderAll();
-      window.scrollTo({ top: 0, behavior: "instant" });
+      openFileDiff(Number(el.dataset.idx));
     });
   });
 }
@@ -1288,7 +1704,7 @@ async function renderMain() {
 
   try {
     const parsed = await loadFileBody(f);
-    if (DATA.files[activeIdx] !== f) return;
+    if (activeView !== "diff" || DATA.files[activeIdx] !== f) return;
     renderTopbar(false);
     parsedRef = parsed;
     const lang = detectLang(f.path);
@@ -1370,6 +1786,7 @@ async function renderMain() {
     }
     renderSidebar();
   } catch (err) {
+    if (activeView !== "diff" || DATA.files[activeIdx] !== f) return;
     renderTopbar(false);
     codeHTML = `<div class="notice error" style="border:none;">Failed to load file: ${esc(err.message)}</div>`;
   }
@@ -1595,14 +2012,412 @@ async function renderMain() {
   }
 }
 
+function disconnectArchObserver() {
+  if (archResizeObserver) {
+    archResizeObserver.disconnect();
+    archResizeObserver = null;
+  }
+}
+
+function drawArchEdges(canvas, edges) {
+  const svg = canvas.querySelector(".arch-svg");
+  if (!svg) return;
+  const cRect = canvas.getBoundingClientRect();
+  const scrollL = canvas.scrollLeft;
+  const scrollT = canvas.scrollTop;
+  const width = Math.max(canvas.scrollWidth, cRect.width);
+  const height = Math.max(canvas.scrollHeight, cRect.height);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+  const boxes = new Map();
+  canvas.querySelectorAll("[data-node-id]").forEach(el => {
+    const r = el.getBoundingClientRect();
+    boxes.set(el.dataset.nodeId, {
+      left: r.left - cRect.left + scrollL,
+      right: r.right - cRect.left + scrollL,
+      top: r.top - cRect.top + scrollT,
+      bottom: r.bottom - cRect.top + scrollT,
+      w: r.width,
+      h: r.height,
+      cx: r.left - cRect.left + scrollL + r.width / 2,
+      cy: r.top - cRect.top + scrollT + r.height / 2
+    });
+  });
+
+  const validEdges = edges.filter(e => boxes.has(e.from) && boxes.has(e.to));
+  const outCount = new Map();
+  const inCount = new Map();
+  for (const e of validEdges) {
+    outCount.set(e.from, (outCount.get(e.from) || 0) + 1);
+    inCount.set(e.to, (inCount.get(e.to) || 0) + 1);
+  }
+  const outIdx = new Map();
+  const inIdx = new Map();
+
+  const svgParts = [
+    `<defs>
+      <marker id="arch-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#48566a"></path>
+      </marker>
+      <marker id="arch-arrow-hi" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#58a6ff"></path>
+      </marker>
+    </defs>`
+  ];
+
+  const labelParts = [];
+  validEdges.forEach((e, idx) => {
+    const a = boxes.get(e.from);
+    const b = boxes.get(e.to);
+    const oi = outIdx.get(e.from) || 0;
+    outIdx.set(e.from, oi + 1);
+    const ii = inIdx.get(e.to) || 0;
+    inIdx.set(e.to, ii + 1);
+
+    const oTotal = outCount.get(e.from) || 1;
+    const iTotal = inCount.get(e.to) || 1;
+    const oFrac = oTotal === 1 ? 0.5 : 0.25 + (0.5 * oi) / (oTotal - 1);
+    const iFrac = iTotal === 1 ? 0.5 : 0.25 + (0.5 * ii) / (iTotal - 1);
+
+    let x1, y1, x2, y2, d, lx, ly;
+    if (a.bottom <= b.top + 6) {
+      x1 = a.left + a.w * oFrac;
+      y1 = a.bottom;
+      x2 = b.left + b.w * iFrac;
+      y2 = b.top - 2;
+      const midY = (y1 + y2) / 2;
+      d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      lx = (x1 + x2) / 2;
+      ly = midY;
+    } else if (a.top >= b.bottom - 6) {
+      x1 = a.left + a.w * oFrac;
+      y1 = a.top;
+      x2 = b.left + b.w * iFrac;
+      y2 = b.bottom + 2;
+      const midY = (y1 + y2) / 2;
+      d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      lx = (x1 + x2) / 2;
+      ly = midY;
+    } else {
+      const goRight = a.cx <= b.cx;
+      x1 = goRight ? a.right : a.left;
+      y1 = a.cy;
+      x2 = goRight ? b.left - 2 : b.right + 2;
+      y2 = b.cy;
+      const midX = (x1 + x2) / 2;
+      const arch = Math.abs(x2 - x1) > 120 ? -22 : 0;
+      d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${midX.toFixed(1)} ${(y1 + arch).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      lx = midX;
+      ly = y1 + arch * 0.55;
+    }
+
+    svgParts.push(
+      `<path class="arch-edge-path" data-edge-idx="${idx}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" d="${d}" marker-end="url(#arch-arrow)"></path>`
+    );
+
+    if (e.label) {
+      const text = String(e.label);
+      const pillW = Math.max(32, text.length * 6.2 + 12);
+      const pillH = 16;
+      labelParts.push(
+        `<g data-edge-idx="${idx}" data-from="${esc(e.from)}" data-to="${esc(e.to)}">
+          <rect class="arch-edge-label-bg" x="${(lx - pillW / 2).toFixed(1)}" y="${(ly - pillH / 2).toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}"></rect>
+          <text class="arch-edge-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${esc(text)}</text>
+        </g>`
+      );
+    }
+  });
+
+  svg.innerHTML = svgParts.join("") + labelParts.join("");
+}
+
+function renderOverview() {
+  disconnectArchObserver();
+  const mainEl = document.getElementById("main");
+  mainEl.removeAttribute("aria-busy");
+
+  const fileIndexByPath = new Map();
+  DATA.files.forEach((f, idx) => fileIndexByPath.set(f.path, idx));
+
+  const ov = DATA.overview || {};
+  const summaryText = ov.summary || DATA.summary || "";
+  const checks = Array.isArray(DATA.checks) ? DATA.checks : [];
+  const subParts = [DATA.repo, DATA.branch].filter(Boolean);
+  const reviewedCount = DATA.files.filter(f => state.reviewed[f.path]).length;
+  const activeFile = DATA.files[activeIdx];
+
+  const checksHTML = checks.length
+    ? `<div class="ov-checks">${checks.map(c => {
+        const isFail = String(c.status || "").toLowerCase().includes("fail");
+        const icon = isFail ? "&#10007;" : "&#10003;";
+        return `<span class="check-pill ${isFail ? "fail" : ""}">${icon} ${esc(c.label)}: ${esc(c.status)}</span>`;
+      }).join("")}</div>`
+    : "";
+
+  let archHTML = "";
+  const layers = Array.isArray(ov.layers) ? ov.layers : [];
+  const edges = Array.isArray(ov.edges) ? ov.edges : [];
+  if (layers.length) {
+    const layersHTML = layers.map(layer => {
+      const nodes = Array.isArray(layer.nodes) ? layer.nodes : [];
+      const nodesHTML = nodes.map(node => {
+        const fileIdx = node.file && fileIndexByPath.has(node.file) ? fileIndexByPath.get(node.file) : -1;
+        const f = fileIdx >= 0 ? DATA.files[fileIdx] : null;
+        const riskClass = f && ["Critical","High","Medium","Low"].includes(f.risk) ? `risk-${f.risk}` : "";
+        const done = f ? !!state.reviewed[f.path] : false;
+        const tag = f
+          ? `<span>#${esc(f.rank)} &middot; ${esc(f.risk)}</span><button type="button" class="arch-diff-link ${done ? "done" : ""}" data-file-idx="${fileIdx}">${done ? "&#10003; diff &rarr;" : "view diff &rarr;"}</button>`
+          : `<span>${esc(node.kind || "external")}</span><span></span>`;
+        return `
+          <div class="arch-node ${f ? riskClass : "external"}"
+               data-node-id="${esc(node.id)}"
+               role="button"
+               tabindex="0"
+               aria-pressed="false">
+            <div class="arch-node-top">${tag}</div>
+            <div class="arch-node-label">${esc(node.label || node.file || node.id)}</div>
+            ${node.role ? `<div class="arch-node-role">${esc(node.role)}</div>` : ""}
+          </div>`;
+      }).join("");
+      return `
+        <div class="arch-layer">
+          <div class="arch-layer-label">${esc(layer.name || "")}</div>
+          <div class="arch-nodes">${nodesHTML}</div>
+        </div>`;
+    }).join("");
+
+    archHTML = `
+      <section class="ov-section">
+        <div class="ov-section-head">
+          <span class="ov-section-title">Architecture &amp; File Relationships</span>
+          <div class="ov-legend">
+            <span class="ov-legend-item"><span class="ov-dot" style="background:var(--crit);"></span>Critical</span>
+            <span class="ov-legend-item"><span class="ov-dot" style="background:var(--high);"></span>High</span>
+            <span class="ov-legend-item"><span class="ov-dot" style="background:var(--med);"></span>Medium</span>
+            <span class="ov-legend-item"><span class="ov-dot" style="background:var(--low);"></span>Low</span>
+            <span class="ov-legend-item"><span class="ov-dot" style="background:#48566a;"></span>External</span>
+          </div>
+        </div>
+        <div class="hint-bar">Tap any node to toggle flow highlight &middot; Tap &ldquo;view diff &rarr;&rdquo; to inspect code</div>
+        <div class="arch-canvas" id="arch-canvas">
+          <svg class="arch-svg" aria-hidden="true"></svg>
+          <svg class="arch-svg-hi" aria-hidden="true"></svg>
+          ${layersHTML}
+        </div>
+      </section>`;
+  }
+
+  let flowsHTML = "";
+  const flows = Array.isArray(ov.flows) ? ov.flows : [];
+  if (flows.length) {
+    flowsHTML = `
+      <section class="ov-section">
+        <div class="ov-section-head">
+          <span class="ov-section-title">Key Runtime Flows</span>
+        </div>
+        <div class="ov-flows">
+          ${flows.map(fl => `
+            <div class="ov-flow-card">
+              <h3 class="ov-flow-title">${esc(fl.title || "")}</h3>
+              <ol class="ov-flow-steps">
+                ${(Array.isArray(fl.steps) ? fl.steps : []).map(step => `<li>${esc(step)}</li>`).join("")}
+              </ol>
+            </div>`).join("")}
+        </div>
+      </section>`;
+  }
+
+  const fileCardsHTML = DATA.files.map((f, idx) => {
+    const done = !!state.reviewed[f.path];
+    const cmtCount = countFileComments(f.path);
+    const riskClass = ["Critical","High","Medium","Low"].includes(f.risk) ? f.risk : "Low";
+    const meta = [];
+    if (cmtCount > 0) meta.push(`&#128172; ${cmtCount}`);
+    if (done) meta.push("&#10003; done");
+    else if (f.status) meta.push(esc(f.status));
+    return `
+      <div class="ov-file-card ${done ? "reviewed" : ""}" data-file-idx="${idx}" role="button" tabindex="0">
+        <div class="file-top">
+          <span>#${esc(f.rank)}${f.score ? " &middot; " + esc(f.score) : ""}</span>
+          <span>${meta.join(" &middot; ")}</span>
+        </div>
+        <div class="file-name">${esc(f.path)}</div>
+        <div class="badges">
+          <span class="badge risk-${riskClass}">Risk: ${esc(f.risk)}</span>
+          <span class="badge impact-badge">Impact: ${esc(f.impact)}</span>
+        </div>
+        ${f.why ? `<p class="ov-file-why">${esc(f.why)}</p>` : ""}
+      </div>`;
+  }).join("");
+
+  mainEl.innerHTML = `
+    <section class="ov-hero">
+      <div class="ov-hero-top">
+        <div>
+          <h1>${esc(DATA.title || "Human Review")}</h1>
+          ${subParts.length ? `<div class="ov-hero-meta">${esc(subParts.join(" · "))} &middot; ${reviewedCount}/${DATA.files.length} reviewed</div>` : ""}
+        </div>
+        <button type="button" id="ov-open-diff-btn" class="primary">${DIFF_ICON_SVG}<span>${reviewedCount === 0 && activeIdx === 0 ? "Start Review (#1)" : `Resume #${activeFile.rank} ${esc(activeFile.path.split("/").pop())}`} &rarr;</span></button>
+      </div>
+      ${summaryText ? `<p class="ov-summary">${esc(summaryText)}</p>` : ""}
+      ${checksHTML}
+    </section>
+
+    ${archHTML}
+    ${flowsHTML}
+
+    <section class="ov-section">
+      <div class="ov-section-head">
+        <span class="ov-section-title">Risk-Ranked Files (${DATA.files.length})</span>
+        <span class="meta-pill">Tap any file to inspect diff</span>
+      </div>
+      <div class="ov-file-grid">${fileCardsHTML}</div>
+    </section>
+  `;
+
+  const startBtn = document.getElementById("ov-open-diff-btn");
+  if (startBtn) startBtn.onclick = () => openFileDiff(activeIdx);
+
+  mainEl.querySelectorAll("[data-file-idx]").forEach(el => {
+    const idx = Number(el.dataset.fileIdx);
+    el.addEventListener("click", e => {
+      e.stopPropagation();
+      openFileDiff(idx);
+    });
+    el.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        e.stopPropagation();
+        openFileDiff(idx);
+      }
+    });
+  });
+
+  const canvas = document.getElementById("arch-canvas");
+  if (canvas && edges.length) {
+    let pinnedNodeId = null;
+
+    const applyHighlight = nodeId => {
+      const hiSvg = canvas.querySelector(".arch-svg-hi");
+      const baseSvg = canvas.querySelector(".arch-svg");
+      if (hiSvg && baseSvg) {
+        hiSvg.setAttribute("width", baseSvg.getAttribute("width") || "0");
+        hiSvg.setAttribute("height", baseSvg.getAttribute("height") || "0");
+        hiSvg.setAttribute("viewBox", baseSvg.getAttribute("viewBox") || "0 0 0 0");
+      }
+      const connected = new Set();
+      if (nodeId) connected.add(nodeId);
+      const hiPaths = [];
+      const hiLabels = [];
+      canvas.querySelectorAll(".arch-svg .arch-edge-path").forEach(pathEl => {
+        const hit = nodeId && (pathEl.dataset.from === nodeId || pathEl.dataset.to === nodeId);
+        if (hit) {
+          connected.add(pathEl.dataset.from);
+          connected.add(pathEl.dataset.to);
+          hiPaths.push(`<path class="arch-edge-path highlight" d="${pathEl.getAttribute("d")}" marker-end="url(#arch-arrow-hi)"></path>`);
+        }
+        pathEl.classList.toggle("highlight", Boolean(hit));
+        pathEl.classList.toggle("dim", Boolean(nodeId));
+        pathEl.setAttribute("marker-end", "url(#arch-arrow)");
+      });
+      canvas.querySelectorAll(".arch-svg g[data-edge-idx]").forEach(gEl => {
+        const hit = nodeId && (gEl.dataset.from === nodeId || gEl.dataset.to === nodeId);
+        if (hit) {
+          const rect = gEl.querySelector("rect");
+          const txt = gEl.querySelector("text");
+          if (rect && txt) {
+            hiLabels.push(
+              `<g><rect class="arch-edge-label-bg highlight" x="${rect.getAttribute("x")}" y="${rect.getAttribute("y")}" width="${rect.getAttribute("width")}" height="${rect.getAttribute("height")}"></rect><text class="arch-edge-label highlight" x="${txt.getAttribute("x")}" y="${txt.getAttribute("y")}">${esc(txt.textContent || "")}</text></g>`
+            );
+          }
+        }
+        gEl.querySelectorAll(".arch-edge-label-bg, .arch-edge-label").forEach(el => {
+          el.classList.toggle("highlight", false);
+          el.classList.toggle("dim", Boolean(nodeId));
+        });
+      });
+      if (hiSvg) {
+        hiSvg.innerHTML = hiPaths.length
+          ? `<defs><marker id="arch-arrow-hi" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#58a6ff"></path></marker></defs>${hiPaths.join("")}${hiLabels.join("")}`
+          : "";
+      }
+      canvas.querySelectorAll("[data-node-id]").forEach(nEl => {
+        const id = nEl.dataset.nodeId;
+        nEl.classList.toggle("highlight", Boolean(nodeId) && connected.has(id));
+        nEl.classList.toggle("dim", Boolean(nodeId) && !connected.has(id));
+        nEl.classList.toggle("pinned", id === pinnedNodeId);
+        nEl.setAttribute("aria-pressed", id === pinnedNodeId ? "true" : "false");
+      });
+    };
+
+    const togglePin = id => {
+      pinnedNodeId = pinnedNodeId === id ? null : id;
+      applyHighlight(pinnedNodeId);
+    };
+
+    const redraw = () => {
+      drawArchEdges(canvas, edges);
+      if (pinnedNodeId) applyHighlight(pinnedNodeId);
+    };
+    requestAnimationFrame(redraw);
+    if (typeof ResizeObserver !== "undefined") {
+      archResizeObserver = new ResizeObserver(redraw);
+      archResizeObserver.observe(canvas);
+    }
+
+    canvas.addEventListener("click", () => {
+      if (pinnedNodeId !== null) {
+        pinnedNodeId = null;
+        applyHighlight(null);
+      }
+    });
+
+    canvas.querySelectorAll("[data-node-id]").forEach(nEl => {
+      const id = nEl.dataset.nodeId;
+      nEl.addEventListener("click", e => {
+        e.stopPropagation();
+        togglePin(id);
+      });
+      nEl.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          togglePin(id);
+        }
+      });
+      nEl.addEventListener("mouseenter", () => {
+        if (!pinnedNodeId) applyHighlight(id);
+      });
+      nEl.addEventListener("mouseleave", () => {
+        applyHighlight(pinnedNodeId);
+      });
+    });
+  }
+}
+
 function renderAll() {
   renderTopbar();
   renderSidebar();
-  renderMain();
+  if (activeView === "overview") {
+    renderOverview();
+  } else {
+    disconnectArchObserver();
+    renderMain();
+  }
 }
 
+document.getElementById("view-btn").onclick = () => {
+  if (!DATA) return;
+  if (activeView === "overview") {
+    openFileDiff(activeIdx);
+  } else {
+    openOverview();
+  }
+};
+
 document.getElementById("prev-btn").onclick = () => {
-  if (DATA && activeIdx > 0) {
+  if (DATA && activeView === "diff" && activeIdx > 0) {
     activeIdx--;
     resetFileInteraction();
     renderAll();
@@ -1610,7 +2425,7 @@ document.getElementById("prev-btn").onclick = () => {
   }
 };
 document.getElementById("next-btn").onclick = () => {
-  if (DATA && activeIdx < DATA.files.length - 1) {
+  if (DATA && activeView === "diff" && activeIdx < DATA.files.length - 1) {
     activeIdx++;
     resetFileInteraction();
     renderAll();
@@ -1618,7 +2433,7 @@ document.getElementById("next-btn").onclick = () => {
   }
 };
 document.getElementById("toggle-rev").onclick = () => {
-  if (!DATA) return;
+  if (!DATA || activeView !== "diff") return;
   const p = DATA.files[activeIdx].path;
   state.reviewed[p] = !state.reviewed[p];
   saveState();
@@ -1659,21 +2474,26 @@ document.getElementById("copy-notes").onclick = async () => {
 
 document.addEventListener("keydown", e => {
   if (!DATA || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
-  if (e.key === "j" || e.key === "ArrowRight") {
-    if (activeIdx < DATA.files.length - 1) {
+  if (e.key === "o") {
+    if (activeView === "overview") openFileDiff(activeIdx);
+    else openOverview();
+  } else if (e.key === "j" || e.key === "ArrowRight") {
+    if (activeView === "overview") {
+      openFileDiff(activeIdx);
+    } else if (activeIdx < DATA.files.length - 1) {
       activeIdx++;
       resetFileInteraction();
       renderAll();
       window.scrollTo(0, 0);
     }
   } else if (e.key === "k" || e.key === "ArrowLeft") {
-    if (activeIdx > 0) {
+    if (activeView === "diff" && activeIdx > 0) {
       activeIdx--;
       resetFileInteraction();
       renderAll();
       window.scrollTo(0, 0);
     }
-  } else if (e.key === "r") {
+  } else if (e.key === "r" && activeView === "diff") {
     const p = DATA.files[activeIdx].path;
     state.reviewed[p] = !state.reviewed[p];
     saveState();
@@ -1701,6 +2521,7 @@ async function boot() {
     }
     STORAGE_KEY = `human-review:${DATA.repo || ""}:${DATA.branch || DATA.title || ""}`;
     state = loadState();
+    activeView = DATA.overview && Array.isArray(DATA.overview.layers) && DATA.overview.layers.length ? "overview" : "diff";
     renderStatic();
     renderAll();
   } catch (err) {

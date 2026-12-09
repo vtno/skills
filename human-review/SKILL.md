@@ -55,6 +55,8 @@ Every file entry needs:
 - `focus`: two to five concrete items the reviewer should check.
 - `diff_file` (relative path such as `"diffs/1.diff"`) or `content_file` (relative path such as `"files/1.txt"`).
 
+For multi-file changes, include an `overview` object (`layers`, `edges`, and optional `flows`) in `review.json` so the reviewer starts on an interactive architecture and file-relationship diagram where tapping any node toggles its flow highlight and tapping its `view diff →` link jumps straight to its diff (and tapping the Overview/Diff button or pressing `o` swaps back).
+
 ## Serve the UI
 
 Run `scripts/serve.sh` in the background. It binds `127.0.0.1` by default and prefers `busybox httpd` with no Python dependency.
