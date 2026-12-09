@@ -10,8 +10,28 @@
 | `repo` | string | no | Repository name, such as `vtno/agentruntime`. |
 | `branch` | string | no | Branch and short commit SHA. Also scopes `localStorage` review state. |
 | `summary` | string | no | One-sentence overview of the change. |
-| `checks` | array | no | Verification checks shown in the drawer. Each item has `label` and `status` (`pass`, `fail`, or custom text such as `0 issues`). |
+| `checks` | array | no | Verification checks shown in the drawer and Overview page. Each item has `label` and `status` (`pass`, `fail`, or custom text such as `0 issues`). |
+| `overview` | object | no | Optional architecture and relationship overview rendered on the Overview page (`layers`, `edges`, `flows`, and optional `summary`). When `overview.layers` is present, the viewer opens on Overview first and lets the reviewer swap between Overview and Diff (`o` key, topbar toggle, sidebar, or clicking any file node). |
 | `files` | array | yes | Ordered list of changed files, highest risk and impact first. |
+
+## Overview fields (`overview`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `summary` | string | no | Extended architectural summary (falls back to top-level `summary`). |
+| `layers` | array | no | Ordered top-to-bottom bands of nodes (`{ "name": "...", "nodes": [...] }`). |
+| `edges` | array | no | Directed relationships drawn as SVG arrows (`{ "from": "node-id", "to": "node-id", "label": "..." }`). |
+| `flows` | array | no | Key runtime call flows (`{ "title": "...", "steps": ["..."] }`). |
+
+Each node in `layers[].nodes` supports:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Unique identifier referenced by `edges[].from` and `edges[].to`. |
+| `label` | string | no | Display name (defaults to `file` or `id`). |
+| `role` | string | no | Short one-line description of what the file or actor does. |
+| `file` | string | no | Matching `files[].path`. Makes the node clickable to jump straight to that file's diff and applies its risk color. |
+| `kind` | string | no | Tag shown on non-diff nodes (defaults to `"external"`, e.g. `"existing"` or `"caller"`). |
 
 ## File entry fields
 
