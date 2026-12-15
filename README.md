@@ -7,7 +7,7 @@ Agent skills live in top-level folders. A loader finds each skill at `<name>/SKI
 | [`technical-writing`](technical-writing/SKILL.md) | Vendored from pstack. Layered writing standard. Applies `unslop`. |
 | [`unslop`](unslop/SKILL.md) | Vendored from pstack. Cuts AI tells from writing. |
 | [`code-review`](code-review/SKILL.md) | Vendored from mattpocock/skills. Reviews a diff on standards and spec. |
-| [`implement`](implement/SKILL.md) | One plan step, then a report-only review loop. |
+| [`implement`](implement/SKILL.md) | One plan step, a report-only review loop, and a human-review diff UI. |
 | [`engineering-rules`](engineering-rules/SKILL.md) | Inner layer first, caller-defined interfaces, hand-written fakes. |
 | [`human-review`](human-review/SKILL.md) | Mobile-first local web UI ranking changed files by risk and impact. |
 

@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Implement one step of a multi-PR plan, or a single PR, with an author agent. Then run a review and fix loop with a separate report-only reviewer until no hard violation, wrong or missing requirement, or real bug remains. Give the user a ready-to-merge PR link. Use when the user says "implement the next step", "do the next PR", or asks for a PR with a review loop.
+description: Implement one step of a multi-PR plan, or a single PR, with an author agent. Then run a review and fix loop with a separate report-only reviewer until no hard violation, wrong or missing requirement, or real bug remains. Serve a human-review diff UI (over Tailscale when running) and give the user a ready-to-merge PR link. Use when the user says "implement the next step", "do the next PR", or asks for a PR with a review loop.
 ---
 
 # How to implement one plan step
@@ -51,11 +51,18 @@ On Cursor, those copies land in `~/.cursor/skills`. Other agents use their own s
 
    Report leftover judgement-call smells in the final message, and mark them optional. Fix a smell only when the user asks. When you do fix one, run the same reviewer again. If that review has a hard standards violation, a wrong or missing spec requirement, or a real bug, repeat item 4.
 
-6. **Tell the user the result.**
+6. **Serve the human review diff.**
+
+   Once the review loop finishes with no required findings left (and again after any requested follow-up fix is re-reviewed), load the `human-review` skill and generate the risk-ranked diff UI for `<base>...HEAD`.
+
+   Check whether Tailscale is running (for example, `tailscale ip -4` succeeds and returns an IPv4 address). If Tailscale is running, serve the UI with `--tailnet` on a free port so the user can open it over their Tailnet. Otherwise, serve it locally on `127.0.0.1` on a free port. Verify the page returns HTTP 200.
+
+7. **Tell the user the result.**
 
    Tell the user in one message. Include these parts:
 
-   - The PR link.
+   - The PR link (or branch and commit SHA for local-only work).
+   - The human review UI URL (Tailscale IP and MagicDNS host URL when Tailscale is running, or localhost URL otherwise) and the risk-ranked file list.
    - One or two sentences on what the PR does.
    - The final test results.
    - Any judgement-call smell you did not fix, and any decision the user still has to make.
